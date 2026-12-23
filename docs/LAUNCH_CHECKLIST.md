@@ -18,11 +18,20 @@ an item. Keep account details, keys, receipts and personal photos out of Git.
 - [x] **Release lead** · The public [privacy page](https://pebbleroutines.com/privacy)
   and [terms](https://pebbleroutines.com/terms) both show 23 December and match
   the sprint client. Production migration 028 was recorded and verified.
-- [ ] **Jamie** · Check that support@pebbleroutines.com and privacy@pebbleroutines.com
+- [x] **Release lead** · Reviewed [pricing PR #67](https://github.com/Jamie-Bray/Pebble/pull/67)
+  and included its store notes and example prices in the sprint branch. No
+  live prices were changed. The paywall uses RevenueCat product data.
+- [x] **Release lead** · Verified three active Supabase maintenance schedules,
+  the deployed AI routine builder and the completion email function. Check
+  real delivery and cleanup separately. AI photo descriptions stay off in
+  the launch app.
+- [ ] **Jamie** · Cloudflare mail routing is configured at the domain level.
+  Check that support@pebbleroutines.com and privacy@pebbleroutines.com
   receive mail. Confirm the outstanding owner details in [store notes](store/OWNER_NOTES.md).
 - [ ] **Release lead** · Verify CI on the final commit including the separate
-  screenshot step. Check [pricing PR #67](https://github.com/Jamie-Bray/Pebble/pull/67)
-  and the paywall together. Check the current highest Play build including
+  screenshot step. The local Android dry run found production variables but
+  no local signing configuration. Verify Codemagic has the existing upload
+  key and production group. Check the current highest Play build including
   unassigned uploads. The project is at 1.0.0+39. Do not assume the next number
   is 40. Use [the signed build guide](BUILD_AND_RELEASE.md), one build at a time.
 - [ ] **Jamie and release lead** · Check the UK store plans, RevenueCat offering

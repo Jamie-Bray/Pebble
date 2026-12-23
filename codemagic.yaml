@@ -124,7 +124,7 @@ workflows:
           if [ -n "${SUPABASE_GOOGLE_WEB_CLIENT_ID:-}" ]; then DEFINES+=("--dart-define=SUPABASE_GOOGLE_WEB_CLIENT_ID=$SUPABASE_GOOGLE_WEB_CLIENT_ID"); fi
           if [ -n "${SUPABASE_GOOGLE_IOS_CLIENT_ID:-}" ]; then DEFINES+=("--dart-define=SUPABASE_GOOGLE_IOS_CLIENT_ID=$SUPABASE_GOOGLE_IOS_CLIENT_ID"); fi
           if [ -n "${SENTRY_DSN:-}" ]; then DEFINES+=("--dart-define=SENTRY_DSN=$SENTRY_DSN"); fi
-          if [ -n "${PEBBLE_ACCOUNT_DELETION_URL:-}" ]; then DEFINES+=("--dart-define=PEBBLE_ACCOUNT_DELETION_URL=$PEBBLE_ACCOUNT_DELETION_URL"); fi
+          DEFINES+=("--dart-define=PEBBLE_ACCOUNT_DELETION_URL=${PEBBLE_ACCOUNT_DELETION_URL:-https://pebbleroutines.com/delete-account}")
           flutter build ipa --release \
             --build-number="$PEBBLE_BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist \
@@ -219,7 +219,7 @@ workflows:
             "--dart-define=SUPABASE_GOOGLE_WEB_CLIENT_ID=$SUPABASE_GOOGLE_WEB_CLIENT_ID"
           )
           if [ -n "${SENTRY_DSN:-}" ]; then DEFINES+=("--dart-define=SENTRY_DSN=$SENTRY_DSN"); fi
-          if [ -n "${PEBBLE_ACCOUNT_DELETION_URL:-}" ]; then DEFINES+=("--dart-define=PEBBLE_ACCOUNT_DELETION_URL=$PEBBLE_ACCOUNT_DELETION_URL"); fi
+          DEFINES+=("--dart-define=PEBBLE_ACCOUNT_DELETION_URL=${PEBBLE_ACCOUNT_DELETION_URL:-https://pebbleroutines.com/delete-account}")
           flutter build appbundle --release \
             --build-number="$PEBBLE_BUILD_NUMBER" \
             "${DEFINES[@]}"

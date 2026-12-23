@@ -104,7 +104,7 @@ These are the production settings that get baked into the app. You add them one 
 | `REVENUECAT_ANDROID_API_KEY` | Android **required** | Same page → the **Play Store** app's public SDK key. It starts with `goog_`. Never use a secret key (`sk_…`). |
 | `APP_STORE_APPLE_ID` | iOS, recommended | The number from step 3. It isn't secret. |
 | `SENTRY_DSN` | optional | Sentry → your project → **Settings** → **Client Keys (DSN)**. If you leave it out, crash reporting is off. |
-| `PEBBLE_ACCOUNT_DELETION_URL` | optional | The public web page where people can request account deletion, if you have one. |
+| `PEBBLE_ACCOUNT_DELETION_URL` | optional | Production builds default to https://pebbleroutines.com/delete-account. Check the web link as well as the in-app deletion flow. |
 | `REVENUECAT_ENTITLEMENT_ID` | optional | Leave this out. It defaults to `personal_premium`. |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS` | optional | Enables automatic Play build number checks. Upload stays manual unless you enable publishing separately. See the optional section at the end. |
 

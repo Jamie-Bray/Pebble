@@ -26,6 +26,12 @@ $accountDeletionUrl = [Environment]::GetEnvironmentVariable(
   "PEBBLE_ACCOUNT_DELETION_URL",
   "User"
 )
+if ([string]::IsNullOrWhiteSpace($accountDeletionUrl)) {
+  $accountDeletionUrl = $env:PEBBLE_ACCOUNT_DELETION_URL
+}
+if ([string]::IsNullOrWhiteSpace($accountDeletionUrl)) {
+  $accountDeletionUrl = "https://pebbleroutines.com/delete-account"
+}
 $sentryDsn = [Environment]::GetEnvironmentVariable("PEBBLE_PROD_SENTRY_DSN", "User")
 if ([string]::IsNullOrWhiteSpace($sentryDsn)) {
   $sentryDsn = [Environment]::GetEnvironmentVariable("PEBBLE_PROD_SENTRY_DSN", "Process")
@@ -41,11 +47,8 @@ $arguments = @(
   "--dart-define=REVENUECAT_ANDROID_API_KEY=$revenueCatAndroidApiKey",
   "--dart-define=REVENUECAT_ENTITLEMENT_ID=personal_premium",
   "--dart-define=SUPABASE_GOOGLE_WEB_CLIENT_ID=$googleWebClientId"
+  "--dart-define=PEBBLE_ACCOUNT_DELETION_URL=$accountDeletionUrl"
 )
-
-if (-not [string]::IsNullOrWhiteSpace($accountDeletionUrl)) {
-  $arguments += "--dart-define=PEBBLE_ACCOUNT_DELETION_URL=$accountDeletionUrl"
-}
 
 if (-not [string]::IsNullOrWhiteSpace($sentryDsn)) {
   $arguments += "--dart-define=SENTRY_DSN=$sentryDsn"
@@ -54,8 +57,9 @@ if (-not [string]::IsNullOrWhiteSpace($sentryDsn)) {
 if ($DryRun) {
   Write-Output "Would build production Android App Bundle."
   Write-Output "Required production env vars are present, including Google sign-in."
-  if ([string]::IsNullOrWhiteSpace($accountDeletionUrl)) {
-    Write-Output "PEBBLE_ACCOUNT_DELETION_URL is not set; the app will use its in-app deletion request path only."
+  Write-Output "Web account deletion link included."
+  if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'android/key.properties') -PathType Leaf)) {
+    Write-Warning "Local signing configuration is missing. Use the signed Codemagic workflow or configure the existing upload key before building."
   }
   if ([string]::IsNullOrWhiteSpace($sentryDsn)) {
     Write-Output "PEBBLE_PROD_SENTRY_DSN is not set; crash reporting will be disabled in this build."
@@ -66,3 +70,4 @@ if ($DryRun) {
 }
 
 & flutter @arguments
+exit $LASTEXITCODE
