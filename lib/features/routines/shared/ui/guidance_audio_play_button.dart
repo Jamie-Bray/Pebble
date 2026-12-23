@@ -109,8 +109,8 @@ class _GuidanceAudioPlayButtonState extends State<GuidanceAudioPlayButton> {
         setState(() => _isPlaying = true);
       }
       await _player.play();
-    } catch (e, st) {
-      debugPrint('Guidance audio playback error: $e\n$st');
+    } catch (e) {
+      debugPrint('Guidance audio playback error: ${e.runtimeType}');
       // Do not permanently lock into _isUnavailable if it's a transient engine issue.
     } finally {
       if (mounted) {

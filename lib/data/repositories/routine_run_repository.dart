@@ -145,7 +145,7 @@ class RoutineRunRepositoryImpl implements RoutineRunRepository {
         await _deleteLocalProofsForRun(run);
       } catch (error) {
         developer.log(
-          'Proof cleanup failed while pruning run ${run.id}: $error',
+          'Proof cleanup failed during pruning: ${error.runtimeType}',
           name: 'RoutineHistory',
         );
       }
