@@ -24,6 +24,7 @@ import 'package:pebble_routines/features/subscription/domain/subscription_lifecy
 import 'package:pebble_routines/features/subscription/providers/cloud_access_provider.dart';
 import 'package:pebble_routines/features/subscription/providers/cloud_backup_consent_provider.dart';
 import 'package:pebble_routines/features/subscription/providers/subscription_provider.dart';
+import 'package:pebble_routines/features/subscription/ui/premium_landscape.dart';
 
 enum PremiumEntrySource {
   general,
@@ -517,13 +518,7 @@ class _PebblePaywallState extends ConsumerState<PebblePaywall> {
             _ => null,
           };
 
-          // With large text or a short screen a pinned footer would cover
-          // most of the page, so the plans scroll with the content instead.
-          final mediaQuery = MediaQuery.of(context);
-          final inlinePricing =
-              _isLargeText(context) || mediaQuery.size.height < 700;
-
-          final pricing = _PricingFooter(
+          final pricing = _Pricing(
             products: products,
             selectedPlan: selectedPlan,
             storeState: storeState,
@@ -532,7 +527,6 @@ class _PebblePaywallState extends ConsumerState<PebblePaywall> {
             busy: _busy,
             purchasesEnabled: purchasesEnabled,
             platformCopy: _platformCopy,
-            inline: inlinePricing,
             onStartPremium: _startPremium,
             onRetryStore: _retryStore,
             onRestorePurchase: _busy || storeState == PaywallStoreState.loading
@@ -548,36 +542,76 @@ class _PebblePaywallState extends ConsumerState<PebblePaywall> {
               backgroundColor: foundation.bgBase,
               body: SafeArea(
                 bottom: false,
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    52,
-                    24,
-                    28 + mediaQuery.padding.bottom,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _PaywallOverview(),
-                      if (inlinePricing) ...[
-                        const SizedBox(height: 28),
-                        pricing,
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              extendBody: false,
-              bottomNavigationBar: inlinePricing ? null : pricing,
-              floatingActionButtonLocation:
-                  FloatingActionButtonLocation.startTop,
-              floatingActionButton: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8, left: 4),
-                  // Floating glass: scrolled content blurs out behind it.
-                  child: PebbleBackButton(onPressed: _dismissPaywall),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        10,
+                        4,
+                        20,
+                        4,
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).backButtonTooltip,
+                            onPressed: _busy ? null : _dismissPaywall,
+                            icon: const Icon(Icons.arrow_back, size: 22),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                'Personal Premium',
+                                style: TextStyle(
+                                  color: foundation.textPrimary,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        padding: EdgeInsets.only(
+                          bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 540),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const PremiumLandscape(),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 22,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      const _PremiumPitch(),
+                                      pricing,
+                                      const SizedBox(height: 10),
+                                      const _PlanComparison(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -587,13 +621,6 @@ class _PebblePaywallState extends ConsumerState<PebblePaywall> {
     );
   }
 }
-
-/// Text scale above which the paywall stops pinning its price footer and
-/// stacks side-by-side comparisons.
-const double _largeTextScale = 1.3;
-
-bool _isLargeText(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(10) / 10 > _largeTextScale;
 
 /// Post-purchase sheet for signed-in buyers: Premium is confirmed and backup
 /// turns on with one tap, right here — no trip through account settings and
@@ -1275,99 +1302,97 @@ class _PremiumActivatedPill extends StatelessWidget {
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
+class _PremiumPitch extends StatelessWidget {
+  const _PremiumPitch();
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: context.readableSecondaryText,
-        fontSize: 10,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.4,
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text.rich(
+              TextSpan(
+                style: _serifStyle(context, fontSize: 32, height: 1.08),
+                children: [
+                  const TextSpan(text: 'Unlimited routines\nand steps'),
+                  TextSpan(
+                    text: '.',
+                    style: TextStyle(
+                      color: context.readableAccentText(
+                        const Color(0xffab4d30),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'See ${ProofMediaFairUsePolicy.cloudRetentionDays} days of history. '
+            'Back up your routines and photos if you choose.',
+            style: TextStyle(
+              color: context.readableSecondaryText,
+              fontSize: 15,
+              height: 1.4,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The fixed headline, the Premium/Free switch and the rows it flips.
-class _PaywallOverview extends StatefulWidget {
-  const _PaywallOverview();
+/// Compare the two tiers separately from the choice of billing period.
+class _PlanComparison extends StatefulWidget {
+  const _PlanComparison();
 
   @override
-  State<_PaywallOverview> createState() => _PaywallOverviewState();
+  State<_PlanComparison> createState() => _PlanComparisonState();
 }
 
-class _PaywallOverviewState extends State<_PaywallOverview> {
+class _PlanComparisonState extends State<_PlanComparison> {
   bool _showFree = false;
 
   @override
   Widget build(BuildContext context) {
     final foundation = context.darkFoundation;
-    final accent = _premiumAccentText(context);
-    const label = _SectionLabel('What you get');
-    final switcher = _TierSwitch(
-      showFree: _showFree,
-      onChanged: (value) => setState(() => _showFree = value),
+    final shape = Border.symmetric(
+      horizontal: BorderSide(color: foundation.borderSubtle),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ExpansionTile(
+      shape: shape,
+      collapsedShape: shape,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 16),
+      title: Text(
+        'Compare Free and Premium',
+        style: TextStyle(
+          color: foundation.textPrimary,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       children: [
-        Text(
-          'PERSONAL PREMIUM',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: accent,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.4,
-          ),
+        _TierSwitch(
+          showFree: _showFree,
+          onChanged: (value) => setState(() => _showFree = value),
         ),
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(
-            style: _serifStyle(context, fontSize: 34, height: 1.08),
-            children: [
-              const TextSpan(text: 'More Pebble.\n'),
-              TextSpan(
-                text: 'Same simple app.',
-                style: TextStyle(color: accent, fontStyle: FontStyle.italic),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        if (_isLargeText(context)) ...[
-          label,
-          const SizedBox(height: 8),
-          switcher,
-        ] else
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [label, switcher],
-          ),
-        const SizedBox(height: 6),
-        for (var i = 0; i < _comparisonRows.length; i++)
-          _ComparisonRowView(
-            row: _comparisonRows[i],
-            showFree: _showFree,
-            // The tinted row replaces its own hairline and the next one.
-            showTopLine:
-                _comparisonRows[i].hint == null &&
-                (i == 0 || _comparisonRows[i - 1].hint == null),
-          ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        for (final row in _comparisonRows)
+          _ComparisonRowView(row: row, showFree: _showFree),
+        const SizedBox(height: 8),
         Text(
           _showFree
               ? 'Pebble still works free. You can upgrade when you need more.'
               : 'Backup starts after you sign in and turn it on.',
           style: TextStyle(
-            color: foundation.textSecondary,
-            fontSize: 12,
-            fontWeight: FontWeight.w300,
+            color: context.readableSecondaryText,
+            fontSize: 13,
             height: 1.5,
           ),
         ),
@@ -1400,17 +1425,20 @@ class _TierSwitch extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(3),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              _TierOption(
-                'Premium',
-                selected: !showFree,
-                onTap: () => onChanged(false),
+              Expanded(
+                child: _TierOption(
+                  'Premium',
+                  selected: !showFree,
+                  onTap: () => onChanged(false),
+                ),
               ),
-              _TierOption(
-                'Free',
-                selected: showFree,
-                onTap: () => onChanged(true),
+              Expanded(
+                child: _TierOption(
+                  'Free',
+                  selected: showFree,
+                  onTap: () => onChanged(true),
+                ),
               ),
             ],
           ),
@@ -1441,7 +1469,7 @@ class _TierOption extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         child: Container(
           constraints: const BoxConstraints(minWidth: 67, minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? accent.withValues(alpha: 0.16) : null,
@@ -1464,13 +1492,7 @@ class _TierOption extends StatelessWidget {
 }
 
 class _ComparisonRow {
-  const _ComparisonRow(
-    this.label,
-    this.premium,
-    this.free, {
-    this.hint,
-    this.sparkle = false,
-  });
+  const _ComparisonRow(this.label, this.premium, this.free, {this.hint});
 
   final String label;
   final String premium;
@@ -1478,9 +1500,6 @@ class _ComparisonRow {
 
   /// Quiet second line under the label.
   final String? hint;
-
-  /// Shows a sparkle beside the Premium value.
-  final bool sparkle;
 }
 
 /// Free limits come from the same constants the rest of the app enforces.
@@ -1502,7 +1521,6 @@ final _comparisonRows = [
     // Free gets one AI build (RoutineAiStatus.freeBuildUsed).
     '1 free build',
     hint: "Say what it's for. Pebble writes the steps.",
-    sparkle: true,
   ),
   const _ComparisonRow(
     'History',
@@ -1515,131 +1533,59 @@ final _comparisonRows = [
 ];
 
 class _ComparisonRowView extends StatelessWidget {
-  const _ComparisonRowView({
-    required this.row,
-    required this.showFree,
-    required this.showTopLine,
-  });
+  const _ComparisonRowView({required this.row, required this.showFree});
 
   final _ComparisonRow row;
   final bool showFree;
-  final bool showTopLine;
 
   @override
   Widget build(BuildContext context) {
     final foundation = context.darkFoundation;
-    final accent = _premiumAccentText(context);
-    final hint = row.hint;
-    final featured = hint != null;
-    final line = DecoratedBox(
+    return Container(
       decoration: BoxDecoration(
-        border: showTopLine
-            ? Border(
-                top: BorderSide(
-                  color: foundation.borderSubtle.withValues(alpha: 0.64),
-                ),
-              )
-            : null,
+        border: Border(top: BorderSide(color: foundation.borderSubtle)),
       ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: featured ? 10 : 14),
-        child: LayoutBuilder(
-          builder: (context, constraints) => Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      row.label,
-                      style: TextStyle(
-                        color: foundation.textPrimary,
-                        fontSize: 14,
-                        height: 1.3,
-                      ),
-                    ),
-                    if (hint != null) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        hint,
-                        style: _serifStyle(context, fontSize: 14.5, height: 1.3)
-                            .copyWith(
-                              color: foundation.textSecondary,
-                              fontStyle: FontStyle.italic,
-                            ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth * 0.48,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (row.sparkle && !showFree) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Icon(
-                          LucideIcons.sparkles,
-                          size: 14,
-                          color: accent,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        showFree ? row.free : row.premium,
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!featured) return line;
-    // A soft accent tint that bleeds 12px past the text column, so the text
-    // still lines up with the other rows.
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Stack(
-        clipBehavior: Clip.none,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned.fill(
-            left: -12,
-            right: -12,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: _premiumGlow(context).withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(14),
-              ),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(row.label, style: const TextStyle(fontSize: 14)),
+                Text(
+                  showFree ? row.free : row.premium,
+                  style: TextStyle(
+                    color: _premiumAccentText(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
-          line,
+          if (row.hint != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              row.hint!,
+              style: TextStyle(
+                color: context.readableSecondaryText,
+                fontSize: 13,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _PricingFooter extends ConsumerWidget {
-  const _PricingFooter({
+class _Pricing extends StatelessWidget {
+  const _Pricing({
     required this.products,
     required this.selectedPlan,
     required this.storeState,
@@ -1648,7 +1594,6 @@ class _PricingFooter extends ConsumerWidget {
     required this.busy,
     required this.purchasesEnabled,
     required this.platformCopy,
-    required this.inline,
     required this.onStartPremium,
     required this.onRetryStore,
     required this.onRestorePurchase,
@@ -1664,32 +1609,30 @@ class _PricingFooter extends ConsumerWidget {
   final bool purchasesEnabled;
   final PremiumPaywallCopy platformCopy;
 
-  /// True when the footer scrolls with the page instead of being pinned.
-  final bool inline;
   final VoidCallback onStartPremium;
   final VoidCallback onRetryStore;
   final VoidCallback? onRestorePurchase;
   final ValueChanged<String> onOpenLegalUrl;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final foundation = context.darkFoundation;
+  Widget build(BuildContext context) {
     final selectedProduct = _selectedProduct(products, selectedPlan);
     final storeUnavailable = storeState == PaywallStoreState.unavailable;
     // The plan the button buys, once its price is known. Its name, length and
     // price lead the disclosure (App Store guideline 3.1.2).
-    final summary =
-        storeState == PaywallStoreState.ready && _hasPrice(selectedProduct)
-        ? 'Personal Premium '
-              '${selectedProduct.plan == BillingPlan.yearly ? 'Annual' : 'Monthly'}: '
-              '${selectedProduct.priceLabel} per '
-              '${_planTypeForBillingPlan(selectedProduct.plan).ctaCadence}. '
-        : '';
-    final content = Column(
+    final plan = _planTypeForBillingPlan(selectedProduct.plan);
+    final charge = purchasesEnabled
+        ? '${selectedProduct.priceLabel} per ${plan.ctaCadence}'
+        : null;
+    final summary = charge == null
+        ? ''
+        : 'Personal Premium ${plan.label} at $charge. ';
+    return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PlanToggle(
+          busy: busy,
           products: products,
           selectedPlan: selectedPlan,
           storeState: storeState,
@@ -1701,7 +1644,7 @@ class _PricingFooter extends ConsumerWidget {
             message: storeNotice!,
           ),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         if (storeUnavailable)
           _PremiumActionButton(
             key: const ValueKey('paywall-retry-store'),
@@ -1719,11 +1662,11 @@ class _PricingFooter extends ConsumerWidget {
             showSpinnerLabel: storeState == PaywallStoreState.loading,
             label: storeState == PaywallStoreState.loading
                 ? 'Checking the store...'
-                : _ctaLabel(selectedProduct),
+                : _ctaLabel(context, selectedProduct),
             onPressed: onStartPremium,
           ),
         const SizedBox(height: 11),
-        _FinePrint(summary: summary),
+        _FinePrint(charge: charge),
         const SizedBox(height: 4),
         _FooterLinks(
           onRestorePurchase: onRestorePurchase,
@@ -1741,24 +1684,6 @@ class _PricingFooter extends ConsumerWidget {
         ),
       ],
     );
-    if (inline) return content;
-    return SafeArea(
-      top: false,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: foundation.bgBase,
-          border: Border(
-            top: BorderSide(
-              color: foundation.borderSubtle.withValues(alpha: 0.64),
-            ),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
-          child: content,
-        ),
-      ),
-    );
   }
 }
 
@@ -1767,41 +1692,38 @@ class _PlanToggle extends ConsumerWidget {
     required this.products,
     required this.selectedPlan,
     required this.storeState,
+    required this.busy,
   });
 
   final List<PremiumProduct> products;
   final BillingPlan selectedPlan;
   final PaywallStoreState storeState;
+  final bool busy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sorted = _sortedProducts(products);
-    final monthly = sorted
-        .where((product) => product.plan == BillingPlan.monthly)
-        .firstOrNull;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final product in sorted) ...[
-            Expanded(
-              child: _PlanOption(
-                product: product,
-                storeState: storeState,
-                selected: product.plan == selectedPlan,
-                bestValue:
-                    storeState == PaywallStoreState.ready &&
-                    _annualSavesMoney(product, monthly),
-                onTap: () {
-                  ref.read(premiumPaywallPlanProvider.notifier).state =
-                      _planTypeForBillingPlan(product.plan);
-                },
-              ),
-            ),
-            if (product != sorted.last) const SizedBox(width: 8),
-          ],
-        ],
-      ),
+    // Presentation order only. Leave the store's fallback selection alone.
+    final rows = _sortedProducts(products).reversed;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        for (final product in rows)
+          _PlanOption(
+            product: product,
+            storeState: storeState,
+            selected: product.plan == selectedPlan,
+            onTap:
+                busy ||
+                    storeState != PaywallStoreState.ready ||
+                    !_canBuy(product)
+                ? null
+                : () {
+                    ref.read(premiumPaywallPlanProvider.notifier).state =
+                        _planTypeForBillingPlan(product.plan);
+                  },
+          ),
+      ],
     );
   }
 }
@@ -1811,138 +1733,150 @@ class _PlanOption extends StatelessWidget {
     required this.product,
     required this.storeState,
     required this.selected,
-    required this.bestValue,
     required this.onTap,
   });
 
   final PremiumProduct product;
   final PaywallStoreState storeState;
   final bool selected;
-  final bool bestValue;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final foundation = context.darkFoundation;
-    final accent = _premiumGlow(context);
-    final isAnnual = product.plan == BillingPlan.yearly;
-    final largeText = _isLargeText(context);
-    final badge = bestValue
-        ? _PlanBadge(product.badgeLabel ?? 'Best value')
+    final accent = _premiumAccentText(context);
+    final plan = _planTypeForBillingPlan(product.plan);
+    final available = storeState == PaywallStoreState.ready && _canBuy(product);
+    final equivalent = available && plan == PlanType.annual
+        ? product.pricePerMonthLabel?.trim()
         : null;
-    final hasPrice = _hasPrice(product);
-    final String priceText;
-    final String perLine;
-    if (hasPrice) {
-      priceText = product.priceLabel;
-      perLine = isAnnual ? _annualPerLine(product) : 'per month';
-    } else if (storeState == PaywallStoreState.loading) {
-      priceText = '...';
-      perLine = 'Checking price';
-    } else {
-      priceText = '\u2014';
-      perLine = 'Price unavailable';
-    }
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: selected
-                ? accent.withValues(alpha: 0.13)
-                : foundation.textPrimary.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? accent.withValues(alpha: 0.38)
-                  : foundation.borderSubtle.withValues(alpha: 0.68),
-              width: 1.5,
+    final price = available
+        ? product.priceLabel
+        : storeState == PaywallStoreState.loading
+        ? 'Checking price'
+        : 'Price unavailable';
+    final showTick = selected && available;
+    final radius = BorderRadius.circular(16);
+    final paper = showTick
+        ? Color.alphaBlend(accent.withValues(alpha: .08), foundation.bgBase)
+        : foundation.bgBase;
+    final secondary = ensureContrast(
+      context.readableSecondaryText,
+      backgrounds: [paper],
+      strongest: foundation.textPrimary,
+    );
+    final details = <Widget>[
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            plan.label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: foundation.textPrimary,
             ),
           ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // At large text the floating badge would sit on the plan name,
-              // so it joins the card's own column instead.
-              if (badge != null && !largeText)
-                Positioned(top: -21, right: -4, child: badge),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (badge != null && largeText) ...[
-                    badge,
-                    const SizedBox(height: 6),
-                  ],
-                  Text(
-                    isAnnual ? 'Annual' : 'Monthly',
-                    style: TextStyle(
-                      color: selected
-                          ? _premiumAccentText(context)
-                          : foundation.textSecondary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      priceText,
-                      style: _serifStyle(context, fontSize: 24, height: 1),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    perLine,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: foundation.textSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w300,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          if (equivalent != null && equivalent.isNotEmpty)
+            Text(
+              '$equivalent a month',
+              style: TextStyle(fontSize: 13, color: secondary),
+            ),
+        ],
+      ),
+      Wrap(
+        spacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            price,
+            style: TextStyle(
+              color: available ? foundation.textPrimary : secondary,
+              fontSize: available ? 18 : 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          if (available)
+            Text(
+              '/ ${plan.ctaCadence}',
+              style: TextStyle(fontSize: 14, color: foundation.textPrimary),
+            ),
+        ],
+      ),
+    ];
+    final largeType = MediaQuery.textScalerOf(context).scale(15) >= 21;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      selected: showTick,
+      inMutuallyExclusiveGroup: true,
+      excludeSemantics: true,
+      label: [
+        plan.label,
+        if (available)
+          '${product.priceLabel} per ${plan.ctaCadence}'
+        else
+          price,
+        if (equivalent != null && equivalent.isNotEmpty)
+          'equivalent to $equivalent a month',
+      ].join(', '),
+      onTap: onTap,
+      child: Material(
+        color: paper,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(
+            color: showTick
+                ? accent
+                : foundation.textPrimary.withValues(alpha: .28),
+            width: showTick ? 2 : 1,
+          ),
+          borderRadius: radius,
         ),
-      ),
-    );
-  }
-}
-
-class _PlanBadge extends StatelessWidget {
-  const _PlanBadge(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = _premiumGlow(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: accent,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(
-          label.toUpperCase(),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onPrimary,
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 66),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+            child: Row(
+              children: [
+                Container(
+                  height: 21,
+                  width: 21,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: showTick ? accent : null,
+                    border: Border.all(color: showTick ? accent : secondary),
+                  ),
+                  child: showTick
+                      ? Icon(
+                          LucideIcons.check,
+                          size: 15,
+                          color: foundation.bgBase,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 11),
+                // Move the entire price below the name for large type and
+                // longer currencies. Never shrink or ellipsise store prices.
+                Expanded(
+                  child: largeType
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 4,
+                          children: details,
+                        )
+                      : Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 4,
+                          children: details,
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1987,26 +1921,25 @@ class _PremiumActionButton extends StatelessWidget {
 }
 
 class _FinePrint extends StatelessWidget {
-  const _FinePrint({required this.summary});
+  const _FinePrint({required this.charge});
 
-  /// Plan, length and price, or empty while the price is unknown. The full
-  /// store terms are behind "Subscription details".
-  final String summary;
+  /// The actual recurring charge, never the estimated monthly equivalent.
+  final String? charge;
 
   @override
   Widget build(BuildContext context) {
-    final foundation = context.darkFoundation;
-    return Text(
-      '${summary}Renews automatically until cancelled.',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        // textSecondary, not textMuted: the renewal terms must stay clearly
-        // readable in every theme, including the dark ones.
-        color: foundation.textSecondary,
-        fontSize: 11.5,
-        fontWeight: FontWeight.w400,
-        height: 1.55,
-        letterSpacing: 0.1,
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        charge == null
+            ? 'Renews automatically until cancelled.'
+            : 'Personal Premium renews automatically at $charge until cancelled.',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: context.readableSecondaryText,
+          fontSize: 13,
+          height: 1.45,
+        ),
       ),
     );
   }
@@ -2025,59 +1958,45 @@ class _FooterLinks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foundation = context.darkFoundation;
     final style = TextButton.styleFrom(
-      foregroundColor: foundation.textPrimary.withValues(alpha: 0.82),
-      // 44 high so each link is still a full-size tap target.
+      foregroundColor: _premiumAccentText(context),
       minimumSize: const Size(44, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      textStyle: PebbleFonts.sans(
-        fontSize: 12.5,
-        fontWeight: FontWeight.w500,
-        decoration: TextDecoration.underline,
-      ),
+      padding: EdgeInsets.zero,
+      textStyle: PebbleFonts.sans(fontSize: 12.5, fontWeight: FontWeight.w500),
     );
+
+    Widget link(String text, String label, VoidCallback? onPressed) {
+      return TextButton(
+        onPressed: onPressed,
+        style: style,
+        child: Text(text, semanticsLabel: label, textAlign: TextAlign.center),
+      );
+    }
+
+    // Wrap related actions as pairs so Privacy never trails a row of three.
     return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      // No pipes: wrapped onto several lines they strand at line ends.
-      spacing: 14,
+      alignment: WrapAlignment.spaceAround,
+      spacing: 16,
       children: [
-        TextButton(
-          onPressed: onRestorePurchase,
-          style: style,
-          child: Semantics(
-            label: 'Restore purchase',
-            excludeSemantics: true,
-            child: const Text('Restore purchase'),
-          ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          children: [
+            link('Restore purchase', 'Restore purchase', onRestorePurchase),
+            link('Details', 'Subscription details', onShowDetails),
+          ],
         ),
-        TextButton(
-          onPressed: onShowDetails,
-          style: style,
-          child: Semantics(
-            label: 'Subscription details',
-            excludeSemantics: true,
-            child: const Text('Details'),
-          ),
-        ),
-        TextButton(
-          onPressed: () => onOpenLegalUrl(pebbleTermsUrl),
-          style: style,
-          child: Semantics(
-            label: 'Terms of Use',
-            excludeSemantics: true,
-            child: const Text('Terms'),
-          ),
-        ),
-        TextButton(
-          onPressed: () => onOpenLegalUrl(pebblePrivacyPolicyUrl),
-          style: style,
-          child: Semantics(
-            label: 'Privacy Policy',
-            excludeSemantics: true,
-            child: const Text('Privacy'),
-          ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          children: [
+            link('Terms', 'Terms of Use', () => onOpenLegalUrl(pebbleTermsUrl)),
+            link(
+              'Privacy',
+              'Privacy Policy',
+              () => onOpenLegalUrl(pebblePrivacyPolicyUrl),
+            ),
+          ],
         ),
       ],
     );
@@ -2236,43 +2155,16 @@ bool _hasPrice(PremiumProduct product) =>
 bool _canBuy(PremiumProduct product) =>
     _hasPrice(product) && product.hasValidOfferToken;
 
-String _ctaLabel(PremiumProduct product) {
+String _ctaLabel(BuildContext context, PremiumProduct product) {
   if (!_hasPrice(product)) {
     return 'Price unavailable';
   }
   final plan = _planTypeForBillingPlan(product.plan);
-  return 'Continue with ${product.priceLabel}/${plan.ctaCadence}';
-}
-
-String _annualPerLine(PremiumProduct product) {
-  // Only the store knows how to format a monthly equivalent in this currency.
-  final monthly = product.pricePerMonthLabel?.trim();
-  if (monthly == null || monthly.isEmpty) return 'per year';
-  return 'per year, $monthly/month';
-}
-
-bool _annualSavesMoney(PremiumProduct annual, PremiumProduct? monthly) {
-  if (annual.plan != BillingPlan.yearly ||
-      monthly == null ||
-      !_canBuy(annual) ||
-      !_canBuy(monthly) ||
-      (annual.currencyCode?.trim().isEmpty ?? true) ||
-      annual.currencyCode != monthly.currencyCode) {
-    return false;
-  }
-  final year = annual.price;
-  final month = monthly.price;
-  if (year == null ||
-      !year.isFinite ||
-      year <= 0 ||
-      month == null ||
-      !month.isFinite ||
-      month <= 0) {
-    return false;
-  }
-  // Compare in millionths so floating point noise cannot invent a saving.
-  const micros = 1000000;
-  return (year * micros).round() < (month * micros).round() * 12;
+  // Avoid leaving just “year” or “month” on the second line.
+  final separator = MediaQuery.textScalerOf(context).scale(17) >= 22
+      ? '\n'
+      : ' ';
+  return 'Continue with$separator${product.priceLabel} a ${plan.ctaCadence}';
 }
 
 String _planUnavailableMessage(BillingPlan plan, PremiumPaywallCopy copy) {
