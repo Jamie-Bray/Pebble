@@ -1,4 +1,13 @@
-# Start Here: Pebble Launch Status
+# Pebble launch status
+
+**23 December 2026** · [Current checklist and evidence](docs/LAUNCH_CHECKLIST.md)
+
+Start with the checklist above. Use the [production change record](supabase/DEPLOY_PLAN.md)
+for backend work. The October snapshots below are historical. Some of their
+instructions have already been carried out and their launch prices are obsolete.
+Do not replay the old deployment steps.
+
+## Archived October checkpoint
 
 **Last updated:** 8 October 2026
 

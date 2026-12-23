@@ -1,0 +1,76 @@
+# Pebble launch checklist
+
+**23 December 2026 · Android first · Hold public release**
+
+Start from [Home editing on main](https://github.com/Jamie-Bray/Pebble/pull/68).
+The sprint changes need a green PR and a signed candidate. A successful GitHub
+run does not prove the stores, payments, email delivery or a restore on another
+device work. Record the commit, build, device, date and result when checking
+an item. Keep account details, keys, receipts and personal photos out of Git.
+
+## Before distributing a candidate
+
+- [ ] **Jamie and release lead** · Retire the Anthropic key mentioned in the
+  [5 October incident](../supabase/DEPLOY_PLAN.md). Production metadata still
+  shows 5 October. Check usage, replace the secret securely and verify a harmless
+  AI draft on a test installation. If no safe key is available, keep the builder
+  off and confirm manual creation still works. Never send a key in a chat.
+- [x] **Release lead** · The public [privacy page](https://pebbleroutines.com/privacy)
+  and [terms](https://pebbleroutines.com/terms) both show 23 December and match
+  the sprint client. Production migration 028 was recorded and verified.
+- [ ] **Jamie** · Check that support@pebbleroutines.com and privacy@pebbleroutines.com
+  receive mail. Confirm the outstanding owner details in [store notes](store/OWNER_NOTES.md).
+- [ ] **Release lead** · Verify CI on the final commit including the separate
+  screenshot step. Check [pricing PR #67](https://github.com/Jamie-Bray/Pebble/pull/67)
+  and the paywall together. Check the current highest Play build including
+  unassigned uploads. The project is at 1.0.0+39. Do not assume the next number
+  is 40. Use [the signed build guide](BUILD_AND_RELEASE.md), one build at a time.
+- [ ] **Jamie and release lead** · Check the UK store plans, RevenueCat offering
+  and Personal Premium entitlement. Target £1.79 monthly and £14.99 annually.
+  Verify each price and renewal period against the actual Play confirmation
+  sheet and another locale. Prices come from the store through RevenueCat.
+  Offline or missing offers must not allow a purchase at an invented price.
+
+## Android internal test
+
+Use an install from Google Play and dedicated test accounts. Test on the
+phone and tablet using non-personal routines and images.
+
+| Check | Expected result | Evidence |
+|---|---|---|
+| Fresh install and upgrade | Create manually, edit a visible step and a later step under Show all, finish, reopen and check history. Existing routines and history survive the upgrade. | Pending |
+| Reminders and widget | Open the intended routine from a notification or widget with Pebble closed and open. Check denied permissions, restart and a different clock format. | Pending |
+| Sign-in and consent | Try an email code and Google. Decline backup, sign out and back in, and check it stays off. Reopen after a policy update and confirm the new choice. | Pending |
+| Buy and restore | Use a licence tester. Check monthly and annual offers, cancellation, restore, app restart, lapse and renewal. Access matches the confirmed entitlement and unconfirmed expiry never deletes history. | Pending |
+| Two devices | Enable backup deliberately. Save a note, photos and a voice tip, then restore on the tablet. Open each item. Edit offline, reconnect, pause, restart and switch accounts. No cross-account data or silent re-enrolment. | Pending |
+| AI builder | On a fresh test install try a free draft, refusal of a second free draft, a paid draft and offline fallback. Check prompt disclosure. Photo descriptions are off for launch. | Pending |
+| Completion email | With a consenting test recipient, check invitation, accept, delivery, step notes, skipped items and stopping mail. No attached photos. | Pending |
+| Account deletion | Use a disposable account. Check the app and [web request](https://pebbleroutines.com/delete-account), access afterwards, local data explanation and separate subscription cancellation. | Pending |
+
+## Store submission
+
+- [ ] **Android** · Complete the [listing](store/GOOGLE_PLAY_LISTING.md),
+  [Data safety answers](store/DATA_SAFETY_ANSWERS.md), reviewer access and
+  content rating against the signed app. Replace screenshots with current
+  Home and store prices. Verify whether crash reporting is enabled in this build.
+- [ ] **Closed test** · Check Play Console production access. For personal
+  accounts created after 13 November 2023, [Google requires](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)
+  at least 12 testers continuously opted in for 14 days before applying.
+  Keep real feedback and fixes for the application.
+- [ ] **Sharing** · Verify a shared routine opens the web preview. Add the
+  [store signing identifiers](../web/.well-known/README.md) and verify on
+  installed devices before promising automatic app opening.
+- [ ] **iPhone** · Follow the [iOS setup checklist](../IOS_SETUP_CHECKLIST.md).
+  Verify Apple sign-in, subscriptions, restore, notifications, permissions and
+  backup on a physical iPhone via TestFlight. Reconcile the [Apple listing](store/APP_STORE_LISTING.md)
+  and [privacy answers](store/APP_PRIVACY_LABELS.md) with the submitted build.
+
+## Release decision
+
+Jamie approves each store rollout after the relevant checks above have evidence.
+Halt distribution for incorrect billing, missing or mixed account data, unexpected
+uploads, sign-in failures or repeated startup crashes. Preserve local data and
+pause rollout while investigating. Use a higher build number for a corrective
+release. Follow the [deployment plan](../supabase/DEPLOY_PLAN.md) for website
+or server recovery. After rollout, check sign-in, purchases, backup, email and
+crashes on the released version before widening availability.
