@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -75,7 +77,13 @@ void main() {
 
     await expectLater(
       find.byType(Row).first,
-      matchesGoldenFile('goldens/sandstone_vs_highnoon.png'),
+      // Flutter 3.47.6 rasterises this preview differently on Windows.
+      // Both hosts compare every pixel against their own reviewed reference.
+      matchesGoldenFile(
+        Platform.isWindows
+            ? 'goldens/sandstone_vs_highnoon.windows.png'
+            : 'goldens/sandstone_vs_highnoon.png',
+      ),
     );
   });
 }

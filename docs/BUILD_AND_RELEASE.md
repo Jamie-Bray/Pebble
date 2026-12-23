@@ -79,7 +79,7 @@ That's all iOS signing needs. On the first iPhone build, Codemagic creates the A
 
 1. In App Store Connect, go to **Apps** → **Pebble Routines** → **General** → **App Information**.
 2. Copy the number labelled **Apple ID** (about 10 digits). This is not your email.
-3. You'll paste it as `APP_STORE_APPLE_ID` in the next step. Codemagic uses it to make each TestFlight build number one higher than the last.
+3. You'll paste it as `APP_STORE_APPLE_ID` in the next step. Codemagic uses it to check the highest TestFlight build across versions.
 
 ## Step 4: Create the `pebble_production` variable group
 
@@ -106,7 +106,7 @@ These are the production settings that get baked into the app. You add them one 
 | `SENTRY_DSN` | optional | Sentry → your project → **Settings** → **Client Keys (DSN)**. If you leave it out, crash reporting is off. |
 | `PEBBLE_ACCOUNT_DELETION_URL` | optional | The public web page where people can request account deletion, if you have one. |
 | `REVENUECAT_ENTITLEMENT_ID` | optional | Leave this out. It defaults to `personal_premium`. |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS` | optional | Only for automatic Google Play upload. See the optional section at the end. |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS` | optional | Enables automatic Play build number checks. Upload stays manual unless you enable publishing separately. See the optional section at the end. |
 
 You don't set `APP_ENV`. The workflows always build with `APP_ENV=production`.
 
@@ -126,27 +126,26 @@ You don't set `APP_ENV`. The workflows always build with `APP_ENV=production`.
 - Keep two backups of the new `.jks` file and its passwords, for example in Google Drive and in a password manager.
 - Google usually takes a day or two to approve the reset.
 
-## Step 6: Put your email address in `codemagic.yaml`
+## Step 6: Decide who can receive build links
 
-Codemagic emails you when a build passes or fails.
-
-1. On github.com, open the repository → `codemagic.yaml` → the **pencil** (Edit) icon.
-2. Replace both `you@example.com` lines with your email address.
-3. Click **Commit changes…** → **Commit changes**.
+Use the Codemagic build page to view results and download files. The workflows leave email delivery off by default. To opt in, add a verified recipient through a pull request following [Codemagic's email guide](https://docs.codemagic.io/yaml-notification/email/). Anyone receiving these emails may get links to signed builds or build logs.
 
 ## Step 7: Start a build
 
 1. In Codemagic, open **Apps** → **Pebble Routines** → **Start new build**.
 2. **Branch:** `main`. **Workflow:** **iOS - TestFlight** or **Android - signed App Bundle**.
-3. Click **Start new build**.
-4. You can watch each step tick off.
+3. Check that no other build or upload for this platform is in progress. In the **latestBuild** input, enter the **highest number already used**, including any signed build still waiting for upload.
+   - **Android** — check Play Console's App bundle explorer, including uploads that never reached a track. Enter the highest version code.
+   - **iPhone** — check all versions in TestFlight. Enter `0` only for the very first upload.
+   - **Automatic lookup** — leave `-1` if the store connection is set up and all previous builds are visible in the store. If the lookup fails, Codemagic stops. Check the store and start a new build with the verified number.
+4. Click **Start new build**. Watch for **Work out build number**. It chooses one above the highest of the project number, the store result and the number you entered. For example, project 39 and store 42 give build 43.
+5. You can watch each step tick off.
    - If a step goes red, tap it to read the log.
    - The first step, **Check production settings**, stops in under a minute if a setting is missing or wrong. It tells you in plain words what to fix, for example "REVENUECAT_IOS_API_KEY must be … starting with appl_".
-5. You don't type build numbers. Codemagic reads the latest number from TestFlight or Google Play and adds one, and it never goes below 32.
 
-**iPhone:** when the build finishes, Codemagic uploads it to App Store Connect. Apple then "processes" it for about 5–30 minutes and emails you when it's ready in TestFlight.
+**iPhone:** Codemagic uploads the build to App Store Connect and requests [TestFlight beta review](https://docs.codemagic.io/yaml-publishing/app-store-connect/). Check its processing and review status there. Manage tester groups in TestFlight. Public App Store submission is off.
 
-**Android:** open the finished build → **Artifacts** → download the `.aab` file. The email has a link too. Then:
+**Android:** open the finished build → **Artifacts** → download the `.aab` file. Check that its version code is still higher than every Play upload.
 1. Play Console → **Pebble Routines** → **Test and release** → **Testing** → **Internal testing** → **Create new release**.
 2. Upload the `.aab`, add release notes, **Next** → **Save and publish** (or **Start rollout**).
 
@@ -193,7 +192,7 @@ A red cross in CI doesn't block Codemagic. Still, don't start a release build fr
 
 ## Optional: automatic upload to Google Play
 
-When this is on, every Android build goes straight to the **internal testing** track. Codemagic also reads the true latest build number from Play.
+The optional [Google Play publishing block](https://docs.codemagic.io/yaml-publishing/google-play/) has `submit_as_draft: true`. It uploads an **internal testing draft**. Review the draft and start the rollout in Play Console before asking testers to install it. With the service account in place, Codemagic can check build numbers even if you leave publishing off.
 
 1. **Google Cloud Console** (console.cloud.google.com):
    1. Open the project linked to Play, or create one.
@@ -211,7 +210,7 @@ When this is on, every Android build goes straight to the **internal testing** t
 5. **Codemagic** → Environment variables:
    1. Add `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS` to the `pebble_production` group, ticked **Secret**.
    2. For the value, open the `.json` file and paste **all of its text**.
-6. On github.com, edit `codemagic.yaml`. Near the bottom, remove the `# ` at the start of the five `google_play:` lines. Keep the indentation exactly as it is, then commit.
+6. For automatic upload, open a pull request to uncomment the Android `publishing:` key and its `google_play:` block near the end of `codemagic.yaml`. Keep the indentation and leave the explanatory comments in place. Skip this step to keep manual uploads.
 
 Google needs the app's first upload to be done by hand. That's already done, since build 28 is in Play.
 
@@ -226,12 +225,13 @@ Google needs the app's first upload to be done by hand. That's already done, sin
 | `Android keystore not found` | Step 5. The reference name must be exactly `pebble_upload_keystore`. |
 | iOS fails at **Set up code signing**, or mentions "No matching profiles" | Check the API key name is exactly `pebble_asc_key`, its access is **App Manager**, and the App ID `com.vix.pebbleroutines` exists. |
 | Apple says there are too many certificates | Apple Developer → **Certificates** → revoke an old, unused **Apple Distribution** certificate, then rebuild. |
-| Play Console says "version code already used" | Rebuild. If it happens again, add `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS` (optional section) so Codemagic can read Play's latest number. |
+| Play Console says "version code already used" or the store lookup fails | Check all uploads and enter the highest code in `latestBuild` for the next run. If this keeps happening, check the store credentials and Codemagic CLI version. |
 | Codemagic says you're out of minutes | Wait until the 1st of next month, or add billing in Codemagic (about $0.095 per Mac minute). |
 
 ## For whoever maintains this
 
 - Flutter is pinned to **3.47.6** in both `ci.yml` (`FLUTTER_VERSION`) and `codemagic.yaml` (`environment.flutter`). Bump both together.
 - The builds pass the same `--dart-define` values as `build_production_aab.ps1`, plus `REVENUECAT_IOS_API_KEY` and `SUPABASE_GOOGLE_IOS_CLIENT_ID` for iOS. `ios/Flutter/GoogleSignIn.xcconfig` is written at build time.
-- Build number = max(latest in TestFlight or Play + 1, 32). If the store can't be read, it falls back to `31 + Codemagic build counter`. Change `BUILD_NUMBER_FLOOR` in `codemagic.yaml` to raise the floor.
+- Both workflows call `tool/release_build_number.sh` with a [numeric build input](https://docs.codemagic.io/knowledge-codemagic/build-inputs/). Store checks use [all TestFlight versions](https://github.com/codemagic-ci-cd/cli-tools/blob/master/docs/app-store-connect/get-latest-testflight-build-number.md) and [uploaded Play builds](https://github.com/codemagic-ci-cd/cli-tools/blob/master/docs/google-play/get-latest-build-number.md). The script reads the number after `+` in `pubspec.yaml` and leaves that file unchanged. It cannot reserve a number across concurrent jobs.
+- Run `bash tool/test_release_build_number.sh` from the repository root to check automatic and manual numbering with simulated store responses. No credentials or network access are needed.
 - The `dart format` check is off in CI because the codebase isn't fully formatted yet. Run `dart format lib test` in a dedicated change, then uncomment the step in `ci.yml`.

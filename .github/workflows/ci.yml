@@ -38,6 +38,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Check release numbering and store text
+        run: |
+          bash tool/test_release_build_number.sh
+          python3 docs/store/check_limits.py
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
