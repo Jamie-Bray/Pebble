@@ -1,6 +1,6 @@
 # RevenueCat Billing Setup
 
-Last updated: 10 October 2026
+Last updated: 23 December 2026
 
 ## Agreed UK launch prices
 
@@ -9,9 +9,10 @@ Personal Premium is **£1.79 per month or £14.99 per year**, agreed on
 and saves 30% compared with twelve monthly payments (£21.48).
 
 The app reads the store's localised price through RevenueCat for the plan
-cards, purchase button and renewal disclosure. It calculates the annual
-monthly equivalent from that price. There is no fixed discount percentage
-in the app and no hard-coded GBP fallback when the store is unavailable.
+cards, purchase button and renewal disclosure. The annual plan shows a
+monthly equivalent only when RevenueCat supplies a formatted one. The
+value badge requires two available plans in the same currency and a
+genuine annual saving. Missing prices disable checkout for that offer.
 Changing a screenshot example or this document does not change billing.
 
 **Store setup remains pending.** Live prices were not verified in this sweep.
@@ -27,7 +28,7 @@ Before release:
    than automatically moving existing subscribers to a higher price.
 3. Confirm RevenueCat's current offering maps to those products. Keep other
    regions' localised prices supplied by their stores; GBP is the UK price.
-4. On Android and iOS, check both plan cards, the £1.25/month annual equivalent,
+4. On Android and iOS, check both plan cards, the annual equivalent if supplied,
    the purchase button and renewal disclosure. Open each native purchase sheet
    and verify its price and billing period match, then cancel the test checkout.
 

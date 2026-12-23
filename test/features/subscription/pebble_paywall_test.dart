@@ -22,11 +22,16 @@ void main() {
             _premiumProduct(
               plan: BillingPlan.monthly,
               price: '£1.79',
+              amount: 1.79,
+              currency: 'GBP',
               offerToken: 'monthly-token',
             ),
             _premiumProduct(
               plan: BillingPlan.yearly,
               price: '£14.99',
+              amount: 14.99,
+              currency: 'GBP',
+              perMonth: '£1.25',
               offerToken: 'yearly-token',
             ),
           ]),
@@ -879,7 +884,7 @@ PremiumProduct _premiumProduct({
     priceLabel: price,
     price: amount,
     currencyCode: currency,
-    pricePerMonthLabel: perMonth ?? (price == '£14.99' ? '£1.25' : null),
+    pricePerMonthLabel: perMonth,
     detailLabel: isYearly
         ? 'per year. Best value.'
         : 'per month. Cancel anytime.',
