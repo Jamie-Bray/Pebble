@@ -250,12 +250,12 @@ class _SignInHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final (lead, accent) = hasPremium
-        ? ('Your routines,\n', 'backed up.')
+        ? ('Your Pebble\n', 'backup.')
         : ('Your Pebble\n', 'account.');
     final intro = hasPremium
-        ? 'Sign in to back up your routines and get them back on a new phone.'
-        : 'Keep Premium and backup with you across phones. Pebble works '
-              'without an account too.';
+        ? 'Sign in to restore a backup or choose whether to start one.'
+        : 'You can use Pebble without an account. Backup is optional with '
+              'Personal Premium.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

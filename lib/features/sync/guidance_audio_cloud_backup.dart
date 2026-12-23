@@ -194,7 +194,7 @@ class GuidanceAudioCloudBackup {
         uploaded[fileName] = objectKey;
       } catch (error) {
         developer.log(
-          'Voice prompt upload failed for $objectKey: $error',
+          'Voice prompt upload failed: ${error.runtimeType}',
           name: 'GuidanceAudioCloudBackup',
         );
         failure = error;
@@ -248,7 +248,7 @@ class GuidanceAudioCloudBackup {
             _retryNotBefore[objectKey] = _now().add(transientRetryDelay);
           }
           developer.log(
-            'Voice prompt restore skipped for $objectKey: $error',
+            'Voice prompt restore skipped: ${error.runtimeType}',
             name: 'GuidanceAudioCloudBackup',
           );
         } finally {
@@ -271,7 +271,7 @@ class GuidanceAudioCloudBackup {
       await _remote.deleteObject(objectKey);
     } catch (error) {
       developer.log(
-        'Best-effort voice prompt delete failed for $objectKey: $error',
+        'Voice prompt delete failed: ${error.runtimeType}',
         name: 'GuidanceAudioCloudBackup',
       );
     }

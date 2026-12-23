@@ -118,6 +118,19 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
     }
   }
 
+  // Decisions in a sheet apply only to the account shown when it opened.
+  bool _sameAccount(String? userId) {
+    if (!mounted) return false;
+    final auth = ref.read(authSessionProvider);
+    if (auth.isSignedIn && userId != null && userId == auth.userId) return true;
+    _showBackupNotice(
+      'Check which account is signed in, then try again.',
+      title: 'Account changed',
+      type: NotificationType.warning,
+    );
+    return false;
+  }
+
   Future<void> _reviewLocalDataForCurrentAccount(String? email) async {
     final userId = ref.read(authSessionProvider).userId?.trim();
     if (userId == null || userId.isEmpty) {
@@ -133,7 +146,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       database: ref.read(localDbProvider),
       signedInUserId: userId,
     );
-    if (!mounted) {
+    if (!_sameAccount(userId)) {
       return;
     }
 
@@ -162,7 +175,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
         email: email,
         report: report,
       );
-      if (confirmed != true || !mounted) {
+      if (confirmed != true || !_sameAccount(userId)) {
         return;
       }
       await _useCurrentAccountForLocalData(userId);
@@ -173,7 +186,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       email: email,
       unownedCount: report.unownedCount,
     );
-    if (confirmed != true || !mounted) {
+    if (confirmed != true || !_sameAccount(userId)) {
       return;
     }
 
@@ -316,11 +329,20 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       return;
     }
     setState(() => _manualSyncInFlight = true);
-    final result = await ref.read(cloudSyncCoordinatorProvider).runManualSync();
-    if (!mounted) {
+    final ManualSyncResult result;
+    try {
+      result = await ref.read(cloudSyncCoordinatorProvider).runManualSync();
+    } catch (_) {
+      _showBackupNotice(
+        'Your changes are still on this phone. Try again.',
+        title: "Couldn't finish backing up",
+        type: NotificationType.warning,
+      );
       return;
+    } finally {
+      if (mounted) setState(() => _manualSyncInFlight = false);
     }
-    setState(() => _manualSyncInFlight = false);
+    if (!mounted) return;
 
     // Success needs no toast: the status card turns to "Backed up".
     switch (result.type) {
@@ -370,6 +392,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
     if (_consentInFlight) {
       return;
     }
+    final userId = ref.read(authSessionProvider).userId;
     await showPebbleSimpleSheet<void>(
       context: context,
       builder: (sheetContext) => PebbleSimpleSheet(
@@ -380,7 +403,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
         primaryLabel: 'Turn on backup',
         onPrimary: () async {
           Navigator.of(sheetContext).pop();
-          await _acceptCloudBackupConsent();
+          if (_sameAccount(userId)) await _setBackupConsent(enabled: true);
         },
         detailsLabel: 'How backup works',
         onDetails: () => showHowBackupWorks(sheetContext),
@@ -388,23 +411,48 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
     );
   }
 
-  Future<void> _acceptCloudBackupConsent() async {
+  Future<void> _setBackupConsent({required bool enabled}) async {
     if (_consentInFlight) {
       return;
     }
     setState(() => _consentInFlight = true);
     try {
-      await ref.read(cloudBackupConsentControllerProvider.notifier).accept();
-      await ref
-          .read(authControllerProvider.notifier)
-          .refreshCloudAccessAfterEntitlementChange(refreshEntitlement: false);
-      // No toast: the hero headline flips to "Backup is on" right here.
-    } catch (error) {
-      _showBackupNotice(
-        _toUserFacingError(error),
-        title: "Couldn't turn on backup",
-        type: NotificationType.error,
-      );
+      final consent = ref.read(cloudBackupConsentControllerProvider.notifier);
+      final userId = ref.read(authSessionProvider).userId;
+      try {
+        if (enabled) {
+          await consent.accept();
+        } else {
+          await consent.withdraw();
+        }
+      } catch (_) {
+        if (!_sameAccount(userId)) return;
+        _showBackupNotice(
+          ref.read(cloudBackupConsentStateProvider).lastError ??
+              'Check your connection and try again.',
+          title: enabled ? "Couldn't turn on backup" : "Couldn't pause backup",
+          type: NotificationType.error,
+        );
+        return;
+      }
+      if (!_sameAccount(userId)) return;
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .refreshCloudAccessAfterEntitlementChange(
+              refreshEntitlement: false,
+            );
+      } catch (_) {
+        // A separate refresh failure cannot undo a confirmed consent change.
+        if (!_sameAccount(userId)) return;
+        _showBackupNotice(
+          enabled
+              ? 'Your choice was saved. Check your connection and retry backup.'
+              : 'Backup is paused. Check your connection to refresh the status.',
+          title: "Couldn't refresh backup",
+          type: NotificationType.warning,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _consentInFlight = false);
@@ -413,6 +461,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
   }
 
   Future<void> _showWithdrawCloudBackupConsentDialog() async {
+    final userId = ref.read(authSessionProvider).userId;
     await showPebbleSimpleSheet<void>(
       context: context,
       builder: (sheetContext) => PebbleSimpleSheet(
@@ -425,36 +474,11 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
         destructive: true,
         onPrimary: () async {
           Navigator.of(sheetContext).pop();
-          await _withdrawCloudBackupConsent();
+          if (_sameAccount(userId)) await _setBackupConsent(enabled: false);
         },
         secondaryLabel: 'Keep backup on',
       ),
     );
-  }
-
-  Future<void> _withdrawCloudBackupConsent() async {
-    if (_consentInFlight) {
-      return;
-    }
-    setState(() => _consentInFlight = true);
-    try {
-      await ref.read(cloudBackupConsentControllerProvider.notifier).withdraw();
-      await ref
-          .read(authControllerProvider.notifier)
-          .refreshCloudAccessAfterEntitlementChange(refreshEntitlement: false);
-      // No toast: the hero headline flips to the paused state right here,
-      // and the pause sheet already covered what stays on the device.
-    } catch (error) {
-      _showBackupNotice(
-        _toUserFacingError(error),
-        title: "Couldn't pause backup",
-        type: NotificationType.error,
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _consentInFlight = false);
-      }
-    }
   }
 
   void _handleAction(BackupDashboardAction action) {

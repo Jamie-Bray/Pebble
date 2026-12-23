@@ -183,7 +183,13 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> signOut() async {
     debugPrint('[PremiumEntitlement] Sign-out requested.');
-    await _repository.signOut();
+    try {
+      await _repository.signOut();
+    } catch (_) {
+      // Supabase clears the local session before revoking it remotely.
+      // A lost connection at that point must not leave backup signed in.
+      if (await _repository.currentIdentity() != null) rethrow;
+    }
     await _logOutPurchaseSession('sign-out');
     await _ref
         .read(subscriptionAccountControllerProvider.notifier)
