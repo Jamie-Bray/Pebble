@@ -24,10 +24,10 @@ const cloudBackupConsentFeature = 'personal_cloud_backup';
 // two drift apart.
 
 /// The "Last updated" date on web/privacy.html, as YYYY-MM-DD.
-const cloudBackupConsentPrivacyVersion = '2026-10-09';
+const cloudBackupConsentPrivacyVersion = '2026-12-23';
 
 /// The "Last updated" date on web/terms.html, as YYYY-MM-DD.
-const cloudBackupConsentTermsVersion = '2026-10-08';
+const cloudBackupConsentTermsVersion = '2026-12-23';
 
 /// Recorded as the app version when the platform can't report one.
 const cloudBackupConsentUnknownAppVersion = 'unknown';
@@ -183,11 +183,17 @@ class CloudBackupConsentStore {
   String _pendingEnableKey(String userId) =>
       'pebble.cloud_backup_consent_pending.$userId';
 
+  // Only retry the exact choice the person made. Older builds stored a
+  // boolean here, which cannot establish what wording or policies they saw.
+  String get _pendingConsentVersion =>
+      '$cloudBackupConsentPrivacyVersion:$cloudBackupConsentTermsVersion:'
+      '$cloudBackupConsentTextHash';
+
   bool isEnablePending(String userId) =>
-      _prefs.getBool(_pendingEnableKey(userId)) == true;
+      _prefs.get(_pendingEnableKey(userId)) == _pendingConsentVersion;
 
   Future<void> markEnablePending(String userId) async {
-    await _prefs.setBool(_pendingEnableKey(userId), true);
+    await _prefs.setString(_pendingEnableKey(userId), _pendingConsentVersion);
   }
 
   Future<void> clearEnablePending(String userId) async {

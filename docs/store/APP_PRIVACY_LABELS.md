@@ -1,7 +1,15 @@
 # Apple App Privacy Answers
 
-Last updated: 5 October 2026. Based on the code at this commit (build
-1.0.0+34, iOS bundle ID `com.vix.pebbleroutines`).
+Disclosure review: 23 December 2026. Check these draft answers against the
+signed iOS build for `com.vix.pebbleroutines` before submission.
+
+**Launch scope.** The text routine builder is separate from AI photo
+descriptions. The app checks the builder's availability and allowance using
+a random installation ID during onboarding and on Home, before the user
+chooses to build anything. Only a build request sends the text to Anthropic.
+The launch app disables AI photo descriptions (`aiPhotoFeatureVisible` is
+false). The photo description details below apply only to builds that
+enable that feature. Photos still need review for optional cloud backup.
 
 App Store Connect > App Privacy. Apple asks, for each data type: is it
 collected, is it linked to the user, is it used for tracking, and what is it
@@ -56,12 +64,12 @@ Ground rules used:
 > it does not make crash data linked by itself. If print breadcrumbs are ever
 > turned back on, change both Diagnostics rows to **Linked to you: Yes**.
 
-## Data types to answer "Not collected"
+## Data types to check before answering "Not collected"
 
 | Apple category | Data type | Why |
 | --- | --- | --- |
 | Contact Info | Phone Number, Physical Address, Other User Contact Info | Not requested |
-| Health & Fitness | Health, Fitness | No HealthKit and no health features. Users may type health-related words into a routine (for example "Take medication"). That text is declared as Other User Content. **Owner decision needed before AI photo descriptions are switched on:** photos of medication sent to be described may count as "any other user provided health or medical data"; the cautious answer is to declare Health, Linked, App Functionality. |
+| Health & Fitness | Health, Fitness | Review before submission. Pebble does not use HealthKit. Users can include sensitive details in free text, including AI routine prompts. Verify the classification against the release build and the store questionnaire. Revisit this if AI photo descriptions are enabled, since a photo or its description may identify medication. |
 | Financial Info | Payment Info, Credit Info, Other Financial Info | Apple handles payment. Pebble never sees card details |
 | Location | Precise Location, Coarse Location | No location permission. IP addresses reach providers as part of normal connections but are not used to work out location |
 | Sensitive Info | Sensitive Info | Pebble does not ask for it. Free text a user chooses to type is Other User Content |

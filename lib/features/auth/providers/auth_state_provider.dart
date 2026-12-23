@@ -214,7 +214,7 @@ class AuthController extends StateNotifier<AuthState> {
           // mean the next sign-in asks before linking them.
           debugPrint(
             'Releasing local data after account deletion failed: '
-            '$error',
+            '${error.runtimeType}',
           );
         }
       }
@@ -263,7 +263,9 @@ class AuthController extends StateNotifier<AuthState> {
     try {
       await _ref.read(purchaseRepositoryProvider).logOut();
     } catch (error) {
-      debugPrint('Failed to clear RevenueCat session after $context: $error');
+      debugPrint(
+        'Failed to clear RevenueCat session after $context: ${error.runtimeType}',
+      );
     }
   }
 
@@ -282,7 +284,7 @@ class AuthController extends StateNotifier<AuthState> {
       } catch (error) {
         // Sign-in itself worked. The profile row is touched again on every
         // launch, so a failure here must not show "Sign-in didn't finish".
-        debugPrint('Profile save after sign-in failed: $error');
+        debugPrint('Profile save after sign-in failed: ${error.runtimeType}');
       }
       await _ref
           .read(subscriptionAccountControllerProvider.notifier)
@@ -318,16 +320,11 @@ class AuthController extends StateNotifier<AuthState> {
       debugPrint(
         '[PremiumEntitlement] Entitlement refreshed after account sign-in.',
       );
-      final confirmedConsent = await _grantBackupConsentIfPremium(
-        identity.userId,
-      );
-      await _ensureCloudReady(
-        identity.userId,
-        remotelyConfirmedConsent: confirmedConsent,
-        consentCheckCompleted: confirmedConsent != null,
-      );
+      // Sign-in alone never opts someone into backup. If the server has no
+      // current consent, the backup screen offers the explicit choice.
+      await _ensureCloudReady(identity.userId);
     } catch (error) {
-      debugPrint('Backup setup after sign-in failed: $error');
+      debugPrint('Backup setup after sign-in failed: ${error.runtimeType}');
       await _ref
           .read(subscriptionAccountControllerProvider.notifier)
           .noteSyncFailure(_backupSetupNotReady);
@@ -336,44 +333,19 @@ class AuthController extends StateNotifier<AuthState> {
     return true;
   }
 
-  /// The sign-in screen tells Premium users that signing in turns on backup,
-  /// so record that choice here — the moment they act on it. This runs before
-  /// [_ensureCloudReady] so the bootstrap can start in the same flow instead
-  /// of stranding the account in a "waiting to turn on" state.
-  ///
-  /// Uses the auth-free [CloudBackupConsentStore]: the auth-scoped consent
-  /// controller cannot be read from here without a provider cycle, and it
-  /// still reports signed-out while this flow is in progress anyway.
-  Future<CloudBackupConsentRecord?> _grantBackupConsentIfPremium(
-    String userId,
-  ) async {
-    if (!_hasPaidPersonalEntitlement(
-      _ref.read(subscriptionAccountControllerProvider),
-    )) {
-      return null;
-    }
+  Future<void> _completePendingBackupConsent(String userId) async {
     final store = _ref.read(cloudBackupConsentStoreProvider);
-    await store.markEnablePending(userId);
-    final record = await _completePendingBackupConsent(userId);
-    if (record != null) {
-      debugPrint('[PremiumEntitlement] Backup consent recorded at sign-in.');
-    }
-    return record;
-  }
-
-  Future<CloudBackupConsentRecord?> _completePendingBackupConsent(
-    String userId,
-  ) async {
-    final store = _ref.read(cloudBackupConsentStoreProvider);
-    if (!store.isEnablePending(userId)) {
-      return null;
-    }
-    var record = await store.fetchRecord(userId);
-    if (record?.isCurrentAccepted != true) {
-      record = await store.acceptFor(userId);
+    if (!store.isEnablePending(userId)) return;
+    final record = await store.fetchRecord(userId);
+    // Another phone may have paused backup while this one was offline.
+    // A queued retry must never override that decision.
+    if (store.isEnablePending(userId) &&
+        record?.isCurrentAccepted != true &&
+        record?.withdrawnAt == null &&
+        record?.featureEnabled != false) {
+      await store.acceptFor(userId);
     }
     await store.clearEnablePending(userId);
-    return record;
   }
 
   Future<void> refreshCloudAccessAfterEntitlementChange({
@@ -419,7 +391,9 @@ class AuthController extends StateNotifier<AuthState> {
     } catch (error) {
       // Offline at launch: the stored session is still valid, so the profile
       // touch must not leave the app looking signed out.
-      debugPrint('Profile refresh after session restore failed: $error');
+      debugPrint(
+        'Profile refresh after session restore failed: ${error.runtimeType}',
+      );
     }
     await _ref
         .read(subscriptionAccountControllerProvider.notifier)
@@ -456,7 +430,9 @@ class AuthController extends StateNotifier<AuthState> {
           consentCheckCompleted: true,
         );
       } catch (error) {
-        debugPrint('Backup setup after session restore failed: $error');
+        debugPrint(
+          'Backup setup after session restore failed: ${error.runtimeType}',
+        );
         await _ref
             .read(subscriptionAccountControllerProvider.notifier)
             .noteSyncFailure(_backupSetupNotReady);
@@ -495,14 +471,16 @@ class AuthController extends StateNotifier<AuthState> {
           .updateBootstrapStatus(BootstrapStatus.idle, clearError: true);
       return;
     }
-    // During sign-in the auth-scoped consent controller still reports signed
-    // out, so the caller can pass the record it just confirmed remotely. All
-    // other callers perform a fresh server read before bootstrap; stale local
-    // consent is never enough to start cloud work.
+    // During sign-in the auth-scoped controller still reports signed out.
+    // Fetch directly then. A cached record alone cannot authorise upload.
+    final store = _ref.read(cloudBackupConsentStoreProvider);
     final consentRecord = consentCheckCompleted
         ? remotelyConfirmedConsent
-        : await _ref.read(cloudBackupConsentStoreProvider).fetchRecord(userId);
-    if (consentRecord?.isCurrentAccepted != true) {
+        : store.isRemoteAvailable
+        ? await store.fetchRecord(userId)
+        : null;
+    if (consentRecord?.userId != userId ||
+        consentRecord?.isCurrentAccepted != true) {
       await _ref
           .read(subscriptionAccountControllerProvider.notifier)
           .updateBootstrapStatus(BootstrapStatus.idle, clearError: true);
@@ -567,7 +545,7 @@ class AuthController extends StateNotifier<AuthState> {
       // No active store purchase, or RevenueCat is unreachable. The entitlement
       // layer keeps the last verified local state and exposes the check error.
       debugPrint(
-        '[PremiumEntitlement] Store entitlement refresh failed: $error',
+        '[PremiumEntitlement] Store entitlement refresh failed: ${error.runtimeType}',
       );
     }
   }

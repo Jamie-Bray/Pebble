@@ -1,6 +1,6 @@
 # Google Play Store Listing: Pebble Routines
 
-Last updated: 8 October 2026
+Disclosure review: 23 December 2026
 
 Ready-to-paste copy for Play Console > Grow > Store presence > Main store
 listing, plus the policy questionnaires. Every limited field is in a fenced
@@ -140,7 +140,8 @@ MAKE IT YOURS
 
 PRIVATE BY DEFAULT
 • No account needed to start.
-• Your routines, history and photos stay on your phone.
+• Pebble stores routines, history and photos on your phone by default.
+• If you choose Build with AI, Anthropic receives your description and answers to draft steps, even without an account.
 • No ads. Pebble never sells your data.
 • Pebble keeps 21 days of photos and history, then deletes its own copies. It never deletes anything from your camera roll.
 • Cloud backup stays off unless you have Premium, sign in and choose to turn it on.
@@ -157,7 +158,7 @@ PERSONAL PREMIUM (MONTHLY OR YEARLY)
 • The full 21 days of history
 • Voice prompts and extra themes
 • Optional cloud backup and account recovery (needs sign-in and your consent)
-• Completion emails. Pebble can email one person when a routine is done. They accept first and can stop the emails at any time. Each email lists the steps, when they were checked and any notes you added. Photos are never emailed.
+• Completion emails go to one contact who accepts first and can stop them at any time. You choose whether to include the routine name and steps. Shared steps can include times and notes. Photos are never emailed.
 
 Premium renews until you cancel in Google Play. Pebble keeps working without it.
 
@@ -210,7 +211,7 @@ Play Console > Policy > App content > Content ratings.
 | Language (profanity, crude humour) | No | |
 | Controlled substances (drugs, alcohol, tobacco) | No | The "Medication check" template is an ordinary routine. It does not show or promote drugs |
 | Gambling, simulated gambling | No | |
-| Does the app let users interact or exchange content with other users? | **Yes** | Conservative answer. Completion emails send text the user typed (the routine name) to one email contact who has accepted. It is one-way, opt-in, and has stop and block links. There is no chat, profile, public feed, or in-app messaging. If you want to answer No, the argument is that this is a system notification, not user-to-user messaging. Yes only adds a "Users Interact" note and does not change the age rating. |
+| Does the app let users interact or exchange content with other users? | **Yes** | People can share a checklist, routine link or completed summary through another app. Completion emails can send the routine name, step names, times and notes to one accepted contact, with stop and block links. There is no chat, profile or public feed. |
 | Does the app share the user's current location with other users? | No | No location permission |
 | Does the app allow users to buy digital goods? | Yes | Personal Premium subscription |
 | Does the app contain unrestricted internet access (browser)? | No | Links open the system browser only for legal pages and store subscription settings |
@@ -325,7 +326,7 @@ in screenshot photos.
 
 ## Character count results
 
-Output of `python3 docs/store/check_limits.py` on 8 October 2026:
+Output of `python3 docs/store/check_limits.py` on 23 December 2026:
 
 | Field | Chars | Max |
 | --- | --- | --- |
@@ -333,5 +334,5 @@ Output of `python3 docs/store/check_limits.py` on 8 October 2026:
 | App name alt 1 / alt 2 | 23 / 30 | 30 |
 | Short description (chosen) | 74 | 80 |
 | Short description alt 1 / alt 2 | 78 / 80 | 80 |
-| Full description | 3294 | 4000 |
-| Screenshot captions 1 to 6 | 11 to 21 | 40 (house style, not a Play limit) |
+| Full description | 3256 | 4000 |
+| Screenshot captions 1 to 7 | 13 to 21 | 40 (house style, not a Play limit) |

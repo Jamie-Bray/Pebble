@@ -36,15 +36,15 @@
         <p class="eyebrow">Privacy Policy</p>
         <h1>What Pebble collects, and why</h1>
         <p class="lede">
-          Pebble Routines keeps your routines, photos and history on your
-          phone unless you turn on cloud backup or use an AI feature. Building
-          a routine with AI sends what you type to Anthropic, even without an
-          account. Some
-          technical data, such as subscription checks and crash reports, is
-          sent without an account. This page explains what and why.
+          Pebble Routines stores your routines, photos and history on your
+          phone by default. You can choose to share a routine or a summary,
+          send completion emails or turn on cloud backup. Building a routine
+          with AI sends your description and answers to Anthropic, even
+          without an account. Some technical data is also sent without an
+          account, including checks for subscriptions and AI availability.
         </p>
         <p class="meta">
-          Last updated: <strong>9 October 2026</strong><br />
+          Last updated: <strong>23 December 2026</strong><br />
           Contact: <a href="mailto:privacy@pebbleroutines.com">privacy@pebbleroutines.com</a>
         </p>
       </header>
@@ -60,6 +60,7 @@
         <nav class="toc" aria-label="Table of contents">
           <h2>On this page</h2>
           <a href="#local">Local-first use</a>
+          <a href="#sharing">Sharing from your phone</a>
           <a href="#account">Accounts and backup</a>
           <a href="#subscriptions">Subscriptions</a>
           <a href="#completion-emails">Completion emails</a>
@@ -94,16 +95,32 @@
               your phone for the widget.
             </p>
             <p>
-              Free local history and Pebble-owned proof-photo copies are kept
-              for a short recent-history window. Pebble only removes its own
-              private app copies; it does not delete photos from your camera
-              roll or photo library.
+              Pebble keeps local history and its own photo copies for up to
+              21 days. Free shows the last 48 hours and Personal Premium shows
+              all 21 days. Pebble never deletes photos from your camera roll
+              or photo library.
             </p>
             <p>
               Local data may be lost if you delete the app, clear app data,
               lose your device, change devices before backup completes, or your
               device storage fails. Pebble is routine support, not permanent
               archive storage.
+            </p>
+          </section>
+
+          <section id="sharing">
+            <h2>Sharing from your phone</h2>
+            <p>
+              If you share a routine, the message can include its name, steps,
+              notes and a link to add it to Pebble. The link contains the
+              routine itself. Anyone with the link can read it or pass it on,
+              even if you later delete the routine. A shared summary of a
+              completed routine can include step names, times and skipped steps.
+            </p>
+            <p>
+              You choose which app to share through. Check the text and who
+              will receive it before sending. Pebble leaves photos and voice
+              recordings out of these messages.
             </p>
           </section>
 
@@ -218,6 +235,14 @@
           <section id="ai-routine-builder">
             <h2>AI routine builder</h2>
             <p>
+              When you first open Pebble or visit Home, Pebble may check
+              whether Build with AI is available and whether you have a free
+              build left. This sends a random installation ID to Pebble's
+              server, even if you never use AI. If you are signed in, the
+              server can also check your account and subscription. This check
+              does not send routine text or photos to Anthropic.
+            </p>
+            <p>
               If you choose Build with AI, Pebble sends the sentence you type
               and any answers you give to Anthropic through Pebble's server.
               Anthropic returns questions or a draft routine. This works before
@@ -245,14 +270,15 @@
           <section id="ai-photo-descriptions">
             <h2>AI photo descriptions</h2>
             <p>
-              AI photo descriptions are optional and off unless you turn them
-              on. Signed-in Premium users can turn them on for any of their
-              routines, and turn them off at any time in each routine's
-              settings.
+              AI photo descriptions are switched off in the launch version of
+              Pebble. Build with AI uses text and does not send your photos.
+              The following details apply only to versions that offer photo
+              descriptions. In those versions, signed-in Personal Premium users
+              can choose to turn them on or off for each routine.
             </p>
             <p>
-              When they are on, each photo you take on that routine's photo
-              steps (the first five, if there are more) is sent through
+              When they are on, photos from the first five photo steps of
+              that routine are sent through
               Pebble's server to Anthropic, an AI company in the USA. Anthropic
               sends back a short description of what is in the photo.
               Pebble sends the photo, the step title and any optional step description you add, so the AI description can
@@ -279,7 +305,8 @@
               when you turn the feature on. We keep a record of that consent:
               when you gave it, the version of the wording you saw, the
               provider named, and the routine. We also count how many
-              descriptions each account asks for, to keep within a daily limit.
+              descriptions each account asks for, to keep within daily and
+              monthly limits.
               That count does not include the photo or the description.
             </p>
             <p>
@@ -449,7 +476,7 @@
                   <td>No additional copy stored by Pebble for AI processing. Deleted by Anthropic within 30 days, except for misuse investigations or legal duties. The description is kept with the photo in your history, for as long as that history is kept</td>
                 </tr>
                 <tr>
-                  <td>AI photo description consent record and daily count</td>
+                  <td>AI photo description consent and request records</td>
                   <td>The consent record while your account exists. Request records cover the current calendar month and at least the last 2 days. Older records are removed when your account next makes a new description request, or when your account is deleted; inactive accounts can retain older records</td>
                 </tr>
                 <tr>
@@ -492,7 +519,14 @@
               contacting us.
             </p>
             <p>
-              You can request account deletion through the
+              While signed in, open <strong>Your account</strong> and choose
+              <strong>Delete account</strong> to remove your Pebble account
+              and cloud backup. Routines already saved on your phone stay
+              there until you remove them. To stop Personal Premium renewals,
+              cancel separately in Google Play or the App Store.
+            </p>
+            <p>
+              You can also request account deletion through the
               <a href="delete-account.html">account deletion page</a>. The web
               form collects the email address you enter, your optional message,
               a hashed form of your IP address, and your browser's user agent,

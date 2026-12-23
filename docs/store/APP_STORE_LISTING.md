@@ -1,6 +1,6 @@
 # App Store Listing: Pebble Routines (iOS)
 
-Last updated: 4 October 2026
+Disclosure review: 23 December 2026
 
 Ready-to-paste copy for App Store Connect. Limited fields are in fenced blocks
 with a `limit` marker; run `python3 docs/store/check_limits.py` after any edit.
@@ -118,7 +118,8 @@ USEFUL EXTRAS
 
 PRIVATE BY DEFAULT
 • Works without an account. No sign-up needed to start.
-• Your routines, history and photos are stored on this device.
+• Pebble stores routines, history and photos on your phone by default.
+• If you choose Build with AI, Anthropic receives your description and answers to draft steps, even without an account.
 • No ads or tracking, and Pebble does not sell your data.
 • Pebble keeps 21 days of photos and history on this device, then deletes its own copies. The free plan shows the last 48 hours. Pebble never deletes anything from your photo library.
 • Cloud backup only starts if you have Premium, sign in, and choose to turn it on.
@@ -136,7 +137,7 @@ PERSONAL PREMIUM (MONTHLY OR YEARLY)
 • Voice prompts on any step
 • Extra themes
 • Optional cloud backup and account recovery (needs sign-in and your consent)
-• Completion emails: Pebble can email one contact when a routine is done. They accept first, and can stop the emails at any time. Each email shows the steps and when they were checked. Photos are never emailed.
+• Completion emails go to one contact who accepts first and can stop them at any time. You choose whether to include the routine name and steps. Shared steps can include times and notes. Photos are never emailed.
 
 Payment is charged to your Apple Account when you confirm the purchase. Premium renews automatically unless you turn off auto-renew at least 24 hours before the end of the current period. You can manage or cancel it in your App Store account settings. Pebble keeps working on the free plan without Premium.
 
@@ -172,7 +173,7 @@ questionnaire; the labels in App Store Connect may differ slightly.
 | In-app controls | Parental controls | No |
 | In-app controls | Age assurance | No |
 | Capabilities | Unrestricted web access | No (links open legal pages and Apple's subscription settings in Safari) |
-| Capabilities | User-generated content shared with other users | No. Routines, photos and history are private to the user. Completion emails send only a routine name, time and step count to one contact who accepted, with stop and block links. There is no public content, feed or profile. |
+| Capabilities | User-generated content shared with other users | Review against the current questionnaire. People can share a checklist, routine link or completed summary through another app. A completion email to an accepted contact can include the routine name, step names, times and notes. There is no public feed or profile. |
 | Capabilities | Messaging and chat | No |
 | Capabilities | Advertising | No |
 | Mature themes | Profanity or crude humour | None |
@@ -185,7 +186,7 @@ questionnaire; the labels in App Store Connect may differ slightly.
 | Chance-based activities | Simulated gambling, gambling, contests, loot boxes | None / No |
 | Made for Kids | Is this app made for kids? | No |
 
-Expected rating: **4+**.
+Confirm the resulting rating in App Store Connect.
 
 ## App Review notes
 
@@ -200,7 +201,10 @@ WHAT THE APP DOES
 Pebble is a local-first checklist app for everyday routines such as "Leaving the house" (straighteners unplugged, stove off, front door locked). Users run a routine step by step, can add a photo to a step, and see recent history with completion times. It is not a medical, safety, or emergency app.
 
 NO ACCOUNT NEEDED
-Every core feature works without signing in. Sign-in is optional and is only used for Premium cloud backup, account recovery, and completion emails. Options: Sign in with Apple, Google, or an email one-time code (any email address works).
+Core checklists work without signing in. Personal Premium cloud backup, account recovery and completion emails require sign-in. Options include Sign in with Apple or an email one-time code. Google sign-in depends on the release configuration.
+
+BUILD WITH AI
+When available, the optional builder sends the description and answers to Anthropic to draft steps. It can be used before sign-in. Pebble sends a random installation ID to its server to check availability and the free allowance. AI photo descriptions are disabled in this build.
 
 FREE VS PREMIUM
 Free: 2 routines, 10 steps per routine, 1 photo per step, the last 48 hours of history shown (the device keeps 21 days, which Premium shows).
@@ -228,7 +232,7 @@ SUGGESTED DEMO (2 MINUTES)
 5. Optional: open the routine's reminders and set a reminder (notification permission is requested at this moment).
 
 COMPLETION EMAILS (PREMIUM, SIGNED IN)
-In a routine's reminders screen, "Notify someone when you finish" lets the user enter one email address. Pebble sends an invitation first; completion emails start only after the recipient accepts. Each email has links to stop the emails or block the sender. Emails contain the routine name, time and step count only.
+In a routine's reminders screen, the sender can invite one contact. Completion emails start after acceptance. They identify the sender by email and show the completion time. Depending on the sender's choices, they can include the routine name, step counts, step names, times and notes. Photos are never emailed. The recipient can stop emails or block the sender.
 
 PERMISSIONS
 Camera: proof photos. Photo library: choosing an existing photo and "Save a copy to Photos". Microphone: recording a voice prompt (Premium). Notifications: reminders. No tracking, no ads, no location.
@@ -295,8 +299,7 @@ A year of unlimited routines and backup
 
 ## Screenshots
 
-Use the eight captions from `GOOGLE_PLAY_LISTING.md`, except caption 7 (the
-widget is Android only). For caption 7 on iOS, use:
+Use captions 1 to 6 from `GOOGLE_PLAY_LISTING.md`. For caption 7 on iOS, use:
 
 <!-- limit:40 id:ios-shot-7 -->
 ```text
