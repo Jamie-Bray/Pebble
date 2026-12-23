@@ -34,7 +34,11 @@ RoutineRun _run(String name, DateTime at) => RoutineRun(
   syncMetadataJson: null,
 );
 
-Future<void> _pump(WidgetTester tester, List<RoutineRun> runs) async {
+Future<void> _pump(
+  WidgetTester tester,
+  List<RoutineRun> runs, {
+  int hidden = 0,
+}) async {
   tester.view.physicalSize = const Size(360, 720);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -43,7 +47,7 @@ Future<void> _pump(WidgetTester tester, List<RoutineRun> runs) async {
       overrides: [
         routineListProvider.overrideWith((ref) => Stream.value(<Routine>[])),
         routineHistoryVmProvider.overrideWithValue(AsyncData(runs)),
-        hiddenHistoryRunCountProvider.overrideWithValue(0),
+        hiddenHistoryRunCountProvider.overrideWithValue(hidden),
         premiumFeaturePolicyProvider.overrideWithValue(_LocalPremium()),
         accountStatusPresentationProvider.overrideWithValue(_SignedOut()),
         routineSessionProofStorageProvider.overrideWithValue(_NoPhotos()),
@@ -55,6 +59,14 @@ Future<void> _pump(WidgetTester tester, List<RoutineRun> runs) async {
 }
 
 void main() {
+  testWidgets('History separates the visible count from older hidden runs', (
+    tester,
+  ) async {
+    await _pump(tester, [_run('Keys', DateTime.now())], hidden: 3);
+    expect(find.textContaining('1 run shown'), findsOneWidget);
+    expect(find.text('3 older runs hidden'), findsOneWidget);
+  });
+
   testWidgets(
     'History sorts a copy, groups local dates and preserves skipped steps',
     (tester) async {

@@ -1974,13 +1974,16 @@ class _FooterLinks extends StatelessWidget {
     }
 
     // Wrap related actions as pairs so Privacy never trails a row of three.
+    final linkGap = MediaQuery.textScalerOf(context).scale(12.5) > 16
+        ? 24.0
+        : 12.0;
     return Wrap(
       alignment: WrapAlignment.spaceAround,
       spacing: 16,
       children: [
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: 12,
+          spacing: linkGap,
           children: [
             link('Restore purchase', 'Restore purchase', onRestorePurchase),
             link('Details', 'Subscription details', onShowDetails),
@@ -1988,7 +1991,7 @@ class _FooterLinks extends StatelessWidget {
         ),
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: 12,
+          spacing: linkGap,
           children: [
             link('Terms', 'Terms of Use', () => onOpenLegalUrl(pebbleTermsUrl)),
             link(

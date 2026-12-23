@@ -575,7 +575,7 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
 
   String _historySubtitle({required int count, required bool storedOnPhone}) {
     final noun = count == 1 ? 'run' : 'runs';
-    return '$count $noun saved${storedOnPhone ? ' on this phone' : ''}';
+    return '$count $noun shown${storedOnPhone ? ' · Saved on this phone' : ''}';
   }
 
   Future<void> _showManageRunSheet(
@@ -1333,7 +1333,7 @@ class _HistorySheetAction extends StatelessWidget {
 }
 
 String _olderRunsSaved(int count) =>
-    '$count older ${count == 1 ? 'routine' : 'routines'} saved';
+    '$count older ${count == 1 ? 'run' : 'runs'} hidden';
 
 class _HistoryBackupFooter extends StatelessWidget {
   const _HistoryBackupFooter({required this.hiddenCount});
