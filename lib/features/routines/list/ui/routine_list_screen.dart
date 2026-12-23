@@ -876,7 +876,7 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(at.year, at.month, at.day);
     if (day == today) return 'Today';
-    if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    if (day == DateUtils.addDaysToDate(today, -1)) return 'Yesterday';
     return DateFormat.MMMd().format(at);
   }
 
@@ -1830,14 +1830,16 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
     final inProgress = state.kind == HomeHeroKind.inProgress;
     final latestRun = state.latestRun;
     final tally = state.tally;
+    final photoCount = steps
+        .where((step) => step is CheckStep && step.requiresPhoto)
+        .length;
+    // Keep the clock and its AM/PM together when the line wraps.
+    String displayTime(DateTime at) =>
+        formatCheckTime(context, at).replaceAll(' ', '\u00a0');
     final metaParts = <String>[
       '${steps.length} ${steps.length == 1 ? 'step' : 'steps'}',
-      if (steps
-          .where((step) => step is CheckStep && step.requiresPhoto)
-          .isNotEmpty)
-        '${steps.where((step) => step is CheckStep && step.requiresPhoto).length} photo',
-      if (nextReminder != null)
-        'Reminder ${formatCheckTime(context, nextReminder)}',
+      if (photoCount > 0) '$photoCount ${photoCount == 1 ? 'photo' : 'photos'}',
+      if (nextReminder != null) 'Reminder ${displayTime(nextReminder)}',
     ];
     final icon = RoutineIconCatalog.resolve(widget.routine.emoji).icon;
     final statusText = inProgress && state.session != null
@@ -1848,10 +1850,10 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
         : checked && tally != null && tally.skipped > 0
         ? 'Checked ${tally.done} of ${tally.total} · '
               '${tally.skipped} skipped · '
-              '${formatCheckTime(context, latestRun.finishedAt)}'
+              '${displayTime(latestRun.finishedAt)}'
         : '${checked ? 'Checked' : 'Last checked'} '
               '${_dayLabel(latestRun.finishedAt)} · '
-              '${formatCheckTime(context, latestRun.finishedAt)}';
+              '${displayTime(latestRun.finishedAt)}';
     final canOpenCheck = latestRun != null && !inProgress;
     final statusColor = ensureContrast(
       context.done,
@@ -1958,8 +1960,6 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
                       child: Text(
                         statusText,
                         key: const ValueKey('home_hero_status_text'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: type.body.copyWith(
                           color: foundation.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -2076,7 +2076,7 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
     final day = DateTime(at.year, at.month, at.day);
     final today = DateTime(now.year, now.month, now.day);
     if (day == today) return 'today';
-    if (day == today.subtract(const Duration(days: 1))) return 'yesterday';
+    if (day == DateUtils.addDaysToDate(today, -1)) return 'yesterday';
     return DateFormat.MMMd().format(at);
   }
 
