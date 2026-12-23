@@ -1,6 +1,6 @@
 # Pebble launch checklist
 
-**23 December 2026 · Android first · Hold public release**
+**23 December 2026 · Worldwide target · Android first · Hold public release**
 
 Start from [Home editing on main](https://github.com/Jamie-Bray/Pebble/pull/68).
 The sprint changes need a green PR and a signed candidate. A successful GitHub
@@ -39,6 +39,28 @@ an item. Keep account details, keys, receipts and personal photos out of Git.
   Verify each price and renewal period against the actual Play confirmation
   sheet and another locale. Prices come from the store through RevenueCat.
   Offline or missing offers must not allow a purchase at an invented price.
+
+## Worldwide release checks
+
+- [ ] **Distribution** · Confirm intended countries and regions in both stores,
+  including subscription availability. Verify the listing, support, privacy
+  disclosures, age rating and any country-specific requirements for each market
+  before enabling it. Record any exclusions.
+- [ ] **Prices** · The pound prices above are UK examples. Compare the local
+  store confirmation sheet with the RevenueCat offer, purchase button and
+  renewal text. Include a decimal-comma currency, a zero-decimal currency
+  and a device whose language differs from its store country. Check long
+  amounts at large text sizes. Only claim a saving for comparable offers.
+- [ ] **Language** · The current app has English copy and nine English regional
+  formats. Other devices fall back to UK English when there is no supported
+  English preference. Confirm the initial language list and state it clearly
+  in the listings. For translations, check plural forms, long labels and
+  right-to-left navigation with a fluent reader.
+- [ ] **Local time and access** · Try 12- and 24-hour clocks, month-first and
+  day-first dates, daylight saving changes and a time zone change. Verify
+  reminders and the last check on Home. Test starting, resuming, switching
+  routines and finding skipped steps on a small phone at double text size,
+  with TalkBack and VoiceOver on their respective platforms.
 
 ## Android internal test
 
