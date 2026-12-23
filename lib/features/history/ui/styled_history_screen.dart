@@ -9,6 +9,8 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:pebble_routines/core/theme/pebble_fonts.dart';
+import 'package:pebble_routines/core/theme/routine_palette.dart';
+import 'package:pebble_routines/features/routines/data/models/routine_icon_catalog.dart';
 import 'package:pebble_routines/core/database/local_db.dart';
 import 'package:pebble_routines/core/ui/adaptive_layout.dart';
 import 'package:pebble_routines/core/ui/pebble_stones.dart';
@@ -98,24 +100,28 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
                 if (r.cloudId != null && r.cloudId!.isNotEmpty) r.cloudId!: r,
             };
 
-            if (incomingQuery != null &&
-                _searchController.text != incomingQuery) {
+            if (incomingQuery != null) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!context.mounted) return;
+                if (!mounted ||
+                    ref.read(historySearchQueryProvider) != incomingQuery) {
+                  return;
+                }
                 _searchController.text = incomingQuery;
-                setState(() {});
+                ref.read(isSearchVisibleProvider.notifier).state = true;
                 ref.read(historySearchQueryProvider.notifier).state = null;
               });
             }
 
             final query = _searchController.text.trim().toLowerCase();
+            // Keep the provider's list untouched when sorting or filtering.
             final filtered =
-                query.isEmpty
-                      ? runs
-                      : runs.where((run) {
-                          final title = run.routineTitle.toLowerCase();
-                          return title.contains(query);
-                        }).toList()
+                runs
+                    .where(
+                      (run) =>
+                          query.isEmpty ||
+                          run.routineTitle.toLowerCase().contains(query),
+                    )
+                    .toList()
                   ..sort((a, b) => b.finishedAt.compareTo(a.finishedAt));
 
             return _ThemeScaffold(
@@ -133,7 +139,12 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
                   ),
 
                   Expanded(
-                    child: viewMode == HistoryViewMode.timeline
+                    child: query.isNotEmpty && filtered.isEmpty
+                        ? const _HistoryEmpty(
+                            title: 'No matching routines',
+                            message: 'Try another name or clear your search.',
+                          )
+                        : viewMode == HistoryViewMode.timeline
                         ? _buildTimelineView(
                             filtered,
                             byId,
@@ -160,37 +171,72 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
     int count, {
     required bool storedOnPhone,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _HistoryHeader(
-          subtitle: _historySubtitle(count: count),
-          storedOnPhone: storedOnPhone,
-          isSearchVisible: isSearchVisible,
-          onSearchTap: () {
-            ref.read(isSearchVisibleProvider.notifier).state = !isSearchVisible;
-            if (!isSearchVisible) {
-              _searchFocusNode.requestFocus();
-            } else {
-              _searchController.clear();
-              setState(() {});
-            }
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-          child: _buildSegmentedToggle(ref),
-        ),
-        if (isSearchVisible)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 14, 24, 6),
-            child: _SlimSearchField(
-              controller: _searchController,
-              focusNode: _searchFocusNode,
-              onChanged: (_) => setState(() {}),
-            ),
+    return SafeArea(
+      bottom: false,
+      child: AdaptiveContentWidth(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: isSearchVisible
+                        ? _SlimSearchField(
+                            controller: _searchController,
+                            focusNode: _searchFocusNode,
+                            onChanged: (_) => setState(() {}),
+                          )
+                        : Text(
+                            'History',
+                            semanticsLabel: 'History',
+                            style: PebbleFonts.serif(
+                              fontSize: 36,
+                              height: 1.12,
+                              color: context.darkFoundation.textPrimary,
+                            ),
+                          ),
+                  ),
+                  IconButton(
+                    tooltip: isSearchVisible ? 'Close search' : 'Search',
+                    onPressed: () {
+                      ref.read(isSearchVisibleProvider.notifier).state =
+                          !isSearchVisible;
+                      if (isSearchVisible) {
+                        _searchController.clear();
+                      } else {
+                        _searchFocusNode.requestFocus();
+                      }
+                    },
+                    icon: Icon(
+                      isSearchVisible ? LucideIcons.x : LucideIcons.search,
+                      color: context.darkFoundation.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              if (!isSearchVisible && count > 0)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    _historySubtitle(
+                      count: count,
+                      storedOnPhone: storedOnPhone,
+                    ),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: context.readableSecondaryText,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              _buildSegmentedToggle(ref),
+              const SizedBox(height: 6),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 
@@ -198,12 +244,10 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
     final mode = ref.watch(historyViewModeProvider);
     final foundation = context.darkFoundation;
 
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.all(3),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: foundation.textPrimary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
+        color: foundation.textPrimary.withValues(alpha: 0.065),
+        borderRadius: BorderRadius.circular(30),
       ),
       child: Row(
         children: [
@@ -240,50 +284,124 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
       if (hiddenCount > 0) {
         return _buildHiddenOnlyState(context, hiddenCount);
       }
-      return _buildEmptyState(context, premiumPolicy);
+      return const _HistoryEmpty(
+        title: 'Nothing here yet',
+        message: 'When you finish a routine, it shows up here with the time.',
+      );
     }
 
-    final grouped = _groupRuns(filtered);
-
+    // Group by local calendar day instead of subtracting 24-hour intervals.
+    final today = DateUtils.dateOnly(DateTime.now());
+    final yesterday = DateUtils.addDaysToDate(today, -1);
+    final grouped = <DateTime, List<RoutineRun>>{};
+    for (final run in filtered) {
+      final day = DateUtils.dateOnly(run.finishedAt.toLocal());
+      (grouped[day] ??= []).add(run);
+    }
+    final days = grouped.keys.toList();
+    final showFooter =
+        hiddenCount > 0 ||
+        (!premiumPolicy.hasPremiumHistoryRetention &&
+            !premiumPolicy.isStoreLoading &&
+            !premiumPolicy.isStoreUnavailable &&
+            _searchController.text.trim().isEmpty);
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(storedRoutineRunsProvider);
-      },
+      onRefresh: () async => ref.invalidate(storedRoutineRunsProvider),
       child: AdaptiveContentWidth(
         child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 124),
-          itemCount:
-              grouped.length +
-              (backupStatus.showRunSyncState && hiddenCount == 0 ? 0 : 1),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 108),
+          itemCount: days.length + (showFooter ? 1 : 0),
           itemBuilder: (context, index) {
-            if (index >= grouped.length) {
+            if (index == days.length) {
               return _HistoryBackupFooter(hiddenCount: hiddenCount);
             }
-
-            final section = grouped.keys.elementAt(index);
-            final runsInSection = grouped[section]!;
-            if (runsInSection.isEmpty) return const SizedBox.shrink();
-
+            final day = days[index];
+            final runs = grouped[day]!;
+            final label = day == today
+                ? 'Today'
+                : day == yesterday
+                ? 'Yesterday'
+                : DateFormat.EEEE().format(day);
+            final date = day.year == today.year
+                ? DateFormat.MMMd().format(day)
+                : DateFormat.yMMMd().format(day);
+            final foundation = context.darkFoundation;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: EdgeInsets.only(
+                bottom: index == days.length - 1 ? 8 : 18,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _HistoryDateLabel(title: _sectionLabel(section)),
-                  const SizedBox(height: 4),
-                  ...runsInSection.map(
-                    (run) => _HistoryCard(
-                      run: run,
-                      routine: byId[run.routineId],
-                      proofStorage: proofStorage,
-                      showSyncState: backupStatus.showRunSyncState,
-                      // "OLDER" alone says nothing about when; only there does
-                      // each card need to carry its own date.
-                      showDate: section == HistorySection.older,
-                      onDismiss: () => _confirmDismissRun(context, ref, run),
-                      onManage: () {
-                        _showManageRunSheet(context, ref, run, proofStorage);
-                      },
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(3, 0, 3, 10),
+                    child: Semantics(
+                      header: true,
+                      child: Wrap(
+                        spacing: 12,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            label,
+                            style: PebbleFonts.serif(
+                              fontSize: 24,
+                              color: foundation.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            date,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: context.readableSecondaryText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Material(
+                    clipBehavior: Clip.antiAlias,
+                    color: Color.alphaBlend(
+                      Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.055),
+                      foundation.bgBase,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      side: BorderSide(
+                        color: foundation.textPrimary.withValues(alpha: .09),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        for (final run in runs) ...[
+                          if (run != runs.first)
+                            Divider(
+                              height: 1,
+                              indent: 15,
+                              endIndent: 15,
+                              color: foundation.borderSubtle,
+                            ),
+                          _HistoryCard(
+                            key: ValueKey(run.id),
+                            run: run,
+                            routine: byId[run.routineId],
+                            proofStorage: proofStorage,
+                            showSyncState: backupStatus.showRunSyncState,
+                            onDismiss: () =>
+                                _confirmDismissRun(context, ref, run),
+                            onManage: () => _showManageRunSheet(
+                              context,
+                              ref,
+                              run,
+                              proofStorage,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
@@ -315,7 +433,7 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
             // thumbnails stay a sensible size instead of growing huge.
             final columns = adaptiveGridColumns(constraints.maxWidth);
             return GridView.builder(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: columns,
                 crossAxisSpacing: 16,
@@ -436,178 +554,28 @@ class _StyledHistoryScreenState extends ConsumerState<StyledHistoryScreen> {
     return file != null && file.existsSync();
   }
 
-  Widget _buildVaultEmptyState() {
-    final foundation = context.darkFoundation;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const PebbleStones(size: 88),
-          const SizedBox(height: 16),
-          Text(
-            'No photos yet',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: foundation.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 48),
-            child: Text(
-              'Photos you take during a routine show up here.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
-                fontWeight: FontWeight.w300,
-                color: context.readableSecondaryText,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildVaultEmptyState() => const _HistoryEmpty(
+    title: 'No photos yet',
+    message: 'Photos you take during a routine show up here.',
+  );
 
-  /// Groups runs into sections with robust date math (handles month/year changes).
-  Map<HistorySection, List<RoutineRun>> _groupRuns(List<RoutineRun> runs) {
-    final now = DateTime.now();
-    final startOfToday = DateTime(now.year, now.month, now.day);
-    final startOfYesterday = startOfToday.subtract(const Duration(days: 1));
-    final startOfTwoDaysAgo = startOfToday.subtract(const Duration(days: 2));
-    final startOfThreeDaysAgo = startOfToday.subtract(const Duration(days: 3));
+  Widget _buildHiddenOnlyState(
+    BuildContext context,
+    int hiddenCount,
+  ) => _HistoryEmpty(
+    title: 'Nothing in the last 48 hours',
+    message:
+        '${_olderRunsSaved(hiddenCount)}. Personal Premium shows your full 21 days.',
+    action: TextButton(
+      onPressed: () =>
+          context.push(premiumRoute(source: PremiumEntrySource.backup)),
+      child: const Text('See all 21 days'),
+    ),
+  );
 
-    final map = <HistorySection, List<RoutineRun>>{}
-      ..[HistorySection.today] = []
-      ..[HistorySection.yesterday] = []
-      ..[HistorySection.twoDaysAgo] = []
-      ..[HistorySection.threeDaysAgo] = []
-      ..[HistorySection.older] = [];
-
-    for (final run in runs) {
-      final t = run.finishedAt;
-      final day = DateTime(t.year, t.month, t.day);
-
-      if (day == startOfToday) {
-        map[HistorySection.today]!.add(run);
-      } else if (day == startOfYesterday) {
-        map[HistorySection.yesterday]!.add(run);
-      } else if (day == startOfTwoDaysAgo) {
-        map[HistorySection.twoDaysAgo]!.add(run);
-      } else if (day == startOfThreeDaysAgo) {
-        map[HistorySection.threeDaysAgo]!.add(run);
-      } else {
-        map[HistorySection.older]!.add(run);
-      }
-    }
-    return map;
-  }
-
-  String _sectionLabel(HistorySection s) {
-    switch (s) {
-      case HistorySection.today:
-        return 'TODAY';
-      case HistorySection.yesterday:
-        return 'YESTERDAY';
-      case HistorySection.twoDaysAgo:
-        return '2 DAYS AGO';
-      case HistorySection.threeDaysAgo:
-        return '3 DAYS AGO';
-      case HistorySection.older:
-        return 'OLDER';
-    }
-  }
-
-  Widget _buildEmptyState(BuildContext context, PremiumFeaturePolicy policy) {
-    final foundation = context.darkFoundation;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const PebbleStones(scene: PebbleStonesScene.scattered, size: 132),
-            const SizedBox(height: 20),
-            Text(
-              'Nothing here yet',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w500,
-                color: foundation.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              policy.canUseCloudBackup
-                  ? "When you finish a routine, it shows up here with the time, and it's included in your backup."
-                  : 'When you finish a routine, it shows up here with the time.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                fontWeight: FontWeight.w300,
-                color: context.readableSecondaryText,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Free with nothing in the last 48 hours, but older history kept.
-  Widget _buildHiddenOnlyState(BuildContext context, int hiddenCount) {
-    final foundation = context.darkFoundation;
-    final cs = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const PebbleStones(scene: PebbleStonesScene.scattered, size: 132),
-            const SizedBox(height: 20),
-            Text(
-              'Nothing in the last 48 hours',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w500,
-                color: foundation.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${_olderRunsSaved(hiddenCount)}. Personal Premium shows '
-              'your full 21 days.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                fontWeight: FontWeight.w300,
-                color: context.readableSecondaryText,
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: () =>
-                  context.push(premiumRoute(source: PremiumEntrySource.backup)),
-              style: TextButton.styleFrom(
-                foregroundColor: context.readableAccentText(cs.primary),
-              ),
-              child: const Text('See all 21 days'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _historySubtitle({required int count}) {
-    final noun = count == 1 ? 'routine run' : 'routine runs';
-    return '$count $noun saved';
+  String _historySubtitle({required int count, required bool storedOnPhone}) {
+    final noun = count == 1 ? 'run' : 'runs';
+    return '$count $noun saved${storedOnPhone ? ' on this phone' : ''}';
   }
 
   Future<void> _showManageRunSheet(
@@ -870,68 +838,46 @@ class _SlimSearchField extends StatelessWidget {
   }
 }
 
-class _HistoryHeader extends StatelessWidget {
-  const _HistoryHeader({
-    required this.subtitle,
-    required this.storedOnPhone,
-    required this.isSearchVisible,
-    required this.onSearchTap,
+class _HistoryEmpty extends StatelessWidget {
+  const _HistoryEmpty({
+    required this.title,
+    required this.message,
+    this.action,
   });
-
-  final String subtitle;
-  final bool storedOnPhone;
-  final bool isSearchVisible;
-  final VoidCallback onSearchTap;
+  final String title;
+  final String message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    final foundation = context.darkFoundation;
-
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 26, 24, 8),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(32, 20, 32, 94),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Text(
-                    'History',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: PebbleFonts.serif(
-                      fontSize: 34,
-                      height: 1,
-                      fontWeight: FontWeight.w400,
-                      color: foundation.textPrimary,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: isSearchVisible ? 'Close search' : 'Search',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onSearchTap,
-                  icon: Icon(
-                    isSearchVisible ? LucideIcons.x : LucideIcons.search,
-                    color: foundation.textSecondary,
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
+            const PebbleStones(scene: PebbleStonesScene.scattered, size: 108),
+            const SizedBox(height: 18),
             Text(
-              storedOnPhone ? '$subtitle · Stored on this phone' : subtitle,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w300,
-                color: context.readableSecondaryText,
-                letterSpacing: 0.1,
+              title,
+              textAlign: TextAlign.center,
+              style: PebbleFonts.serif(
+                fontSize: 26,
+                height: 1.12,
+                color: context.darkFoundation.textPrimary,
               ),
             ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 16,
+                height: 1.4,
+                color: context.readableSecondaryText,
+              ),
+            ),
+            if (action != null) ...[const SizedBox(height: 14), action!],
           ],
         ),
       ),
@@ -958,49 +904,23 @@ class _ToggleItem extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: isSelected,
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isSelected ? foundation.surfaceLow : Colors.transparent,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-                letterSpacing: 0.1,
-                color: isSelected
-                    ? foundation.textPrimary
-                    : context.readableSecondaryText,
-              ),
-            ),
+        child: TextButton(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            backgroundColor: isSelected
+                ? foundation.textPrimary
+                : Colors.transparent,
+            foregroundColor: isSelected
+                ? foundation.bgBase
+                : context.readableSecondaryText,
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryDateLabel extends StatelessWidget {
-  const _HistoryDateLabel({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 8, 2, 0),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.2,
-          color: context.readableSecondaryText,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
         ),
       ),
     );
@@ -1009,11 +929,12 @@ class _HistoryDateLabel extends StatelessWidget {
 
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
+    super.key,
     required this.run,
     required this.routine,
     required this.proofStorage,
     required this.showSyncState,
-    required this.showDate,
+
     required this.onDismiss,
     required this.onManage,
   });
@@ -1022,7 +943,7 @@ class _HistoryCard extends StatelessWidget {
   final Routine? routine;
   final RoutineSessionProofStorage proofStorage;
   final bool showSyncState;
-  final bool showDate;
+
   final Future<bool> Function() onDismiss;
   final VoidCallback onManage;
 
@@ -1038,8 +959,28 @@ class _HistoryCard extends StatelessWidget {
         ? 'Deleted routine'
         : run.routineTitle.trim();
     final tally = RunStepTally.fromRun(run);
-    final stepCount = tally.total;
-    final completedStepCount = tally.done;
+    final accent =
+        context.routineAccent(r?.colorHex) ??
+        Theme.of(context).colorScheme.primary;
+    final time = Text(
+      formatCheckTime(context, run.finishedAt).replaceAll(' ', '\u00a0'),
+      style: PebbleFonts.sans(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: foundation.textPrimary,
+      ),
+    );
+    final name = Text(
+      title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: PebbleFonts.sans(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        color: foundation.textPrimary,
+      ),
+    );
 
     return Dismissible(
       key: ValueKey('history-run-${run.id}'),
@@ -1053,135 +994,72 @@ class _HistoryCard extends StatelessWidget {
           );
         },
         onLongPress: onManage,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: foundation.borderSubtle)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                _HistoryRunTimeBlock(time: run.finishedAt, showDate: showDate),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.1,
-                          height: 1.18,
-                          color: foundation.textPrimary,
-                        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final large =
+                  constraints.maxWidth < 275 ||
+                  MediaQuery.textScalerOf(context).scale(15) > 18;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (constraints.maxWidth >= 250) ...[
+                    CircleAvatar(
+                      radius: 19,
+                      backgroundColor: accent.withValues(alpha: 0.13),
+                      child: Icon(
+                        r == null
+                            ? LucideIcons.history
+                            : RoutineIconCatalog.resolve(r.emoji).icon,
+                        size: 19,
+                        color: context.readableAccentText(accent),
                       ),
-                      const SizedBox(height: 6),
-                      _HistoryRunBadges(
-                        run: run,
-                        proofStorage: proofStorage,
-                        syncState: syncState,
-                        completedSteps: completedStepCount,
-                        totalSteps: stepCount,
-                        skippedSteps: tally.skipped,
-                      ),
-                      if (r == null) ...[
-                        const SizedBox(height: 5),
-                        Text(
-                          'Routine deleted',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: context.readableSecondaryText,
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (large) ...[
+                          name,
+                          const SizedBox(height: 4),
+                          time,
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: name),
+                              const SizedBox(width: 8),
+                              time,
+                            ],
                           ),
+                        const SizedBox(height: 5),
+                        _HistoryRunBadges(
+                          run: run,
+                          proofStorage: proofStorage,
+                          syncState: syncState,
+                          completedSteps: tally.done,
+                          totalSteps: tally.total,
+                          skippedSteps: tally.skipped,
                         ),
+                        if (r == null && run.routineTitle.trim().isNotEmpty)
+                          Text(
+                            'Routine deleted',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.readableSecondaryText,
+                            ),
+                          ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _HistoryRunTimeBlock extends StatelessWidget {
-  const _HistoryRunTimeBlock({required this.time, this.showDate = false});
-
-  final DateTime time;
-  final bool showDate;
-
-  @override
-  Widget build(BuildContext context) {
-    final foundation = context.darkFoundation;
-    // Follows the device: "8:04" + "am", or "08:04" alone on 24-hour.
-    final (clock, meridiem) = splitMeridiem(formatCheckTime(context, time));
-    final sameYear = time.year == DateTime.now().year;
-    return SizedBox(
-      width: 68,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                clock,
-                maxLines: 1,
-                textAlign: TextAlign.right,
-                style: PebbleFonts.serif(
-                  fontSize: 26,
-                  height: 1,
-                  fontWeight: FontWeight.w400,
-                  color: foundation.textPrimary,
-                ),
-              ),
-            ),
-          ),
-          if (meridiem != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              meridiem.toLowerCase(),
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.8,
-                color: context.readableSecondaryText,
-              ),
-            ),
-          ],
-          if (showDate) ...[
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                sameYear
-                    ? DateFormat.MMMd().format(time)
-                    : DateFormat.yMMMd().format(time),
-                maxLines: 1,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.3,
-                  color: foundation.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -1281,13 +1159,15 @@ class _HistorySyncPill extends StatelessWidget {
               children: [
                 Icon(icon, size: 12, color: accent),
                 const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1,
+                      fontWeight: FontWeight.w500,
+                      color: context.readableAccentText(accent),
+                    ),
                   ),
                 ),
               ],
@@ -1355,38 +1235,20 @@ class _HistoryCompletionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foundation = context.darkFoundation;
-    final cs = Theme.of(context).colorScheme;
-    final isComplete = totalSteps > 0 && completedSteps >= totalSteps;
-    final accent = isComplete ? cs.primary : foundation.textMuted;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 14,
-          height: 4,
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: isComplete ? 0.8 : 0.42),
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            RunStepTally(
-              done: completedSteps,
-              skipped: skippedSteps,
-              total: totalSteps,
-            ).summary,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w400,
-              letterSpacing: 0.1,
-              color: context.readableSecondaryText,
-            ),
-          ),
-        ),
-      ],
+    final tally = RunStepTally(
+      done: completedSteps,
+      skipped: skippedSteps,
+      total: totalSteps,
+    );
+    return Text(
+      tally.summary,
+      style: TextStyle(
+        fontSize: 14,
+        height: 1.25,
+        color: skippedSteps > 0
+            ? context.readableAccentText(Theme.of(context).colorScheme.tertiary)
+            : context.readableSecondaryText,
+      ),
     );
   }
 }
@@ -1481,40 +1343,25 @@ class _HistoryBackupFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 16, 2, 24),
-      child: Row(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
         children: [
-          Expanded(
-            child: Text(
-              hiddenCount > 0
-                  ? _olderRunsSaved(hiddenCount)
-                  : 'Free shows the last 48 hours',
-              style: TextStyle(
-                fontSize: 11,
-                height: 1.2,
-                fontWeight: FontWeight.w300,
-                letterSpacing: 0.1,
-                color: context.readableSecondaryText,
-              ),
+          Text(
+            hiddenCount > 0
+                ? _olderRunsSaved(hiddenCount)
+                : 'Free shows the last 48 hours',
+            style: TextStyle(
+              fontSize: 14,
+              color: context.readableSecondaryText,
             ),
           ),
-          const SizedBox(width: 16),
           TextButton(
             onPressed: () =>
                 context.push(premiumRoute(source: PremiumEntrySource.backup)),
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: context.readableAccentText(cs.primary),
-              textStyle: PebbleFonts.sans(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.1,
-              ),
-            ),
             child: Text(
               hiddenCount > 0 ? 'See all 21 days' : 'Get the full 21 days',
             ),
@@ -1866,8 +1713,6 @@ class _VaultStoredPhotoView extends StatelessWidget {
 }
 
 /* ---------- Private helpers ---------- */
-
-enum HistorySection { today, yesterday, twoDaysAgo, threeDaysAgo, older }
 
 Map<String, dynamic>? _decodeRunCompletionData(RoutineRun run) {
   final raw = run.stepCompletionData;
