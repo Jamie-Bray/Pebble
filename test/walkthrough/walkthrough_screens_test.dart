@@ -960,6 +960,12 @@ void _capture(
       !_enabled ||
       (_only != null && _only!.isNotEmpty && !name.contains(_only!));
   testWidgets(name, skip: skip, (tester) async {
+    // Only the simulated AI photo scenarios need the pre-launch UI.
+    if (ai || aiOnForHero) {
+      final previousVisibility = aiPhotoFeatureVisible;
+      addTearDown(() => aiPhotoFeatureVisible = previousVisibility);
+      aiPhotoFeatureVisible = true;
+    }
     WidgetsApp.debugAllowBannerOverride = false;
     // flutter_test draws BoxShadow/elevation as hard shapes by default.
     debugDisableShadows = false;
