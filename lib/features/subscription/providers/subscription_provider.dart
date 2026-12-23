@@ -123,6 +123,7 @@ class SubscriptionAccountController
     final verifiedSource =
         persisted.entitlementSource == EntitlementSource.googlePlay ||
         persisted.entitlementSource == EntitlementSource.revenueCat ||
+        persisted.entitlementSource == EntitlementSource.cachedServer ||
         persisted.entitlementSource == EntitlementSource.serverVerified;
     if (isProduction &&
         persisted.entitlementTier != UserTier.personalFree &&
@@ -186,10 +187,12 @@ class SubscriptionAccountController
     await _persistEntitlementMetadata(next);
   }
 
-  Future<void> applyServerVerifiedEntitlement(
+  Future<bool> applyServerVerifiedEntitlement(
     UserTier newTier, {
+    required String userId,
     DateTime? periodEndsAt,
   }) async {
+    if (!mounted || userId.isEmpty || state.userId != userId) return false;
     debugPrint(
       '[PremiumEntitlement] Storing server-verified entitlement: '
       'tier=${newTier.name}, periodEndsAt=$periodEndsAt',
@@ -213,6 +216,7 @@ class SubscriptionAccountController
     state = next;
     await _persist(next);
     await _persistEntitlementMetadata(next);
+    return mounted && state.userId == userId;
   }
 
   Future<void> applyExpiredStoreEntitlement() async {
@@ -286,6 +290,12 @@ class SubscriptionAccountController
         .eq('owner_user_id', userId)
         .order('last_verified_at', ascending: false)
         .limit(10);
+    // Ignore both active and expired replies from the previous session.
+    if (!mounted ||
+        state.userId != userId ||
+        client.auth.currentUser?.id != userId) {
+      return false;
+    }
     if (rows.isEmpty) {
       return false;
     }
@@ -302,7 +312,12 @@ class SubscriptionAccountController
           status == 'cancelled_active';
       final stillCurrent = periodEndsAt == null || periodEndsAt.isAfter(now);
       if (tier != UserTier.personalFree && hasActiveStatus && stillCurrent) {
-        await applyServerVerifiedEntitlement(tier, periodEndsAt: periodEndsAt);
+        final applied = await applyServerVerifiedEntitlement(
+          tier,
+          userId: userId,
+          periodEndsAt: periodEndsAt,
+        );
+        if (!applied) return false;
         debugPrint('[PremiumEntitlement] Server verification succeeded.');
         return true;
       }
@@ -419,6 +434,7 @@ class SubscriptionAccountController
     required String? email,
     required String authProvider,
   }) async {
+    await whenLoaded;
     final previousUserId = state.userId;
     if (previousUserId != null &&
         previousUserId.isNotEmpty &&
@@ -427,6 +443,9 @@ class SubscriptionAccountController
     }
     final next = state.copyWith(
       clearPendingTier: true,
+      entitlementSource: previousUserId == userId
+          ? null
+          : _localSourceAfterAccountChange,
       userId: userId,
       email: email,
       authProvider: authProvider,
@@ -441,8 +460,19 @@ class SubscriptionAccountController
       clearLastSyncError: true,
     );
     state = next;
+    if (previousUserId != userId &&
+        next.entitlementSource == EntitlementSource.cachedServer) {
+      // Revoke the old server authority before storing the new owner in
+      // SQLite. A restart between these writes must fail closed.
+      await prefs?.setString(_sourceKey, EntitlementSource.cachedServer.name);
+    }
     await _persist(next);
   }
+
+  EntitlementSource get _localSourceAfterAccountChange =>
+      state.entitlementSource == EntitlementSource.serverVerified
+      ? EntitlementSource.cachedServer
+      : state.entitlementSource;
 
   Future<void> updateBootstrapStatus(
     BootstrapStatus status, {
@@ -516,6 +546,7 @@ class SubscriptionAccountController
     debugPrint('[PremiumEntitlement] User signed out; preserving store state.');
     final next = state.copyWith(
       clearPendingTier: true,
+      entitlementSource: _localSourceAfterAccountChange,
       clearUserId: true,
       clearEmail: true,
       clearAuthProvider: true,
@@ -539,6 +570,7 @@ class SubscriptionAccountController
 
     state = state.copyWith(
       clearPendingTier: true,
+      entitlementSource: _localSourceAfterAccountChange,
       clearUserId: true,
       clearEmail: true,
       clearAuthProvider: true,
@@ -657,7 +689,10 @@ class SubscriptionAccountController
     final prefs = this.prefs;
     if (prefs == null) return;
     await prefs.setString(_statusKey, next.entitlementStatus.name);
-    await prefs.setString(_sourceKey, next.entitlementSource.name);
+    // An older database write can finish after the identity has changed.
+    // Only the live account can supply the source of server authority.
+    if (!mounted) return;
+    await prefs.setString(_sourceKey, state.entitlementSource.name);
     final checkedAt = next.lastEntitlementCheckAt;
     if (checkedAt == null) {
       await prefs.remove(_lastCheckedAtKey);
@@ -717,6 +752,7 @@ EntitlementSource _expiredEntitlementSource(EntitlementSource current) {
   return switch (current) {
     EntitlementSource.googlePlay ||
     EntitlementSource.revenueCat ||
+    EntitlementSource.cachedServer ||
     EntitlementSource.serverVerified => current,
     EntitlementSource.localCache ||
     EntitlementSource.unknown => EntitlementSource.unknown,

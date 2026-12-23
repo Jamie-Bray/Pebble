@@ -165,7 +165,7 @@ void main() {
     );
 
     test(
-      'queues on the phone but does not upload with only locally cached consent',
+      'backup requires a matching sign-in, Premium account and confirmed consent',
       () async {
         final database = LocalDb.forTesting(NativeDatabase.memory());
         addTearDown(database.close);
@@ -189,10 +189,14 @@ void main() {
           consentedAt: DateTime.utc(2026, 5, 1),
           withdrawnAt: null,
         );
+        final session = StateProvider<AuthSessionSummary>((ref) => auth);
+        final confirmed = StateProvider<CloudBackupConsentRecord?>(
+          (ref) => null,
+        );
         final container = ProviderContainer(
           overrides: [
             localDbProvider.overrideWithValue(database),
-            authSessionProvider.overrideWithValue(auth),
+            authSessionProvider.overrideWith((ref) => ref.watch(session)),
             subscriptionAccountControllerProvider.overrideWith(
               (ref) => _TestSubscriptionAccountController(
                 database,
@@ -215,9 +219,11 @@ void main() {
               (ref) => _TestCloudBackupConsentController(
                 CloudBackupConsentState(
                   isLoading: false,
-                  record: localConsent,
-                  lastError: 'Could not confirm remotely',
-                  isRemoteConfirmed: false,
+                  record: ref.watch(confirmed) ?? localConsent,
+                  lastError: ref.watch(confirmed) == null
+                      ? 'Could not confirm remotely'
+                      : null,
+                  isRemoteConfirmed: ref.watch(confirmed) != null,
                 ),
                 prefs: prefs,
                 auth: auth,
@@ -234,6 +240,44 @@ void main() {
         expect(policy.canQueuePersonalSync, isTrue);
         expect(policy.personalCloudEnabled, isFalse);
         expect(policy.canUploadCloudChanges, isFalse);
+
+        container.read(confirmed.notifier).state = localConsent;
+        expect(
+          container.read(cloudAccessPolicyProvider).canUploadCloudChanges,
+          isTrue,
+        );
+        expect(
+          container.read(personalCloudAccessProvider).status,
+          PersonalCloudAccessStatus.available,
+        );
+
+        const other = AuthSessionSummary(
+          isSignedIn: true,
+          userId: '22222222-2222-2222-2222-222222222222',
+          email: 'other@example.com',
+          provider: 'google',
+        );
+        final otherConsent = CloudBackupConsentRecord.fromLocalJson({
+          ...localConsent.toJson(),
+          'userId': other.userId,
+        });
+
+        void expectPaused() {
+          final access = container.read(cloudAccessPolicyProvider);
+          expect(access.canUploadCloudChanges, isFalse);
+          expect(access.canQueuePersonalSync, isFalse);
+          expect(
+            container.read(personalCloudAccessProvider).status,
+            PersonalCloudAccessStatus.syncing,
+          );
+        }
+
+        // Server permission for B arrives while A is still signed in.
+        container.read(confirmed.notifier).state = otherConsent;
+        expectPaused();
+        // B signs in, but the verified Premium account is still A.
+        container.read(session.notifier).state = other;
+        expectPaused();
       },
     );
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pebble_routines/core/theme/colors.dart';
 
 /// A single stone resting in water. The adjacent text carries the status,
 /// including any skipped steps, for both sighted and screen reader users.
@@ -7,22 +8,154 @@ class HomeRippleStone extends StatelessWidget {
     super.key,
     required this.color,
     this.checked = false,
-    this.width = 144,
+    this.stoneWidth = 144,
   });
 
   final Color color;
   final bool checked;
-  final double width;
+  final double stoneWidth;
 
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: CustomPaint(
-        size: Size(width, width / 2),
-        painter: _RipplePainter(color, checked),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: CustomPaint(
+            painter: _ShorePainter(
+              paper: context.darkFoundation.bgBase,
+              night: Theme.of(context).brightness == Brightness.dark,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 28),
+              child: Center(
+                heightFactor: 1,
+                child: CustomPaint(
+                  size: Size(stoneWidth, stoneWidth / 2),
+                  painter: _RipplePainter(color, checked),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
+}
+
+/// A view across the water in the same light as the Premium hills.
+/// The shoreline follows the available width while the stone keeps its shape.
+class _ShorePainter extends CustomPainter {
+  const _ShorePainter({required this.paper, required this.night});
+
+  final Color paper;
+  final bool night;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 360;
+    final sy = size.height / 108;
+    canvas.save();
+    canvas.scale(sx, sy);
+    Color wash(int day, int dusk, double amount) =>
+        Color.lerp(paper, Color(night ? dusk : day), amount)!;
+    final sky = wash(0xfff4dfbc, 0xff536778, 0.55);
+    final sunshine = wash(0xffedac70, 0xfff1deb0, 0.78);
+    final far = wash(0xffb5c5a5, 0xff617b7a, 0.65);
+    final near = wash(0xff7e9e81, 0xff466562, 0.72);
+    final grove = wash(0xff315548, 0xff83a19a, 0.78);
+    final water = wash(0xff83aa98, 0xff456969, 0.28);
+    final fill = Paint();
+    const bounds = Rect.fromLTWH(0, 0, 360, 108);
+    // Fade to transparency so a personal cover can show through at the edges.
+    // Draw the two halves of an oval, with the shore masking the join.
+    canvas.save();
+    canvas.translate(180, 56);
+    canvas.scale(180, 52);
+    for (final (top, colour) in [(-1.0, sky), (0.0, water)]) {
+      canvas.drawRect(
+        Rect.fromLTWH(-1, top, 2, 1),
+        Paint()
+          ..shader = RadialGradient(
+            colors: [colour, colour, colour.withValues(alpha: 0)],
+            stops: const [0, 0.38, 1],
+          ).createShader(const Rect.fromLTWH(-1, -1, 2, 2)),
+      );
+    }
+    canvas.restore();
+    Paint hillside(Color colour) {
+      final clear = colour.withValues(alpha: 0);
+      return Paint()
+        ..shader = LinearGradient(
+          colors: [clear, colour, colour, clear],
+          stops: const [0, 0.22, 0.78, 1],
+        ).createShader(bounds);
+    }
+
+    // Keep a round sun even on wide screens.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(260, 36),
+        width: 42 * sy / sx,
+        height: 42,
+      ),
+      fill..color = sunshine,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 40)
+        ..cubicTo(70, 5, 120, 57, 180, 49)
+        ..cubicTo(252, 42, 277, 19, 360, 30)
+        ..lineTo(360, 57)
+        ..lineTo(0, 57)
+        ..close(),
+      hillside(far),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 32)
+        ..cubicTo(70, 33, 105, 53, 173, 54)
+        ..cubicTo(245, 54, 278, 48, 360, 23)
+        ..lineTo(360, 60)
+        ..quadraticBezierTo(200, 55, 0, 62)
+        ..close(),
+      hillside(near),
+    );
+    // Two cypresses anchor the bank opposite the sun.
+    for (final (x, y, h) in [(65.0, 53.0, 28.0), (78.0, 55.0, 39.0)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, y)
+          ..cubicTo(x - 10, y, x - 4, y - h, x, y - h)
+          ..cubicTo(x + 5, y - h, x + 10, y - 2, x, y)
+          ..close(),
+        fill..color = grove,
+      );
+    }
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 48)
+        ..quadraticBezierTo(65, 42, 127, 58)
+        ..quadraticBezierTo(39, 61, 0, 72)
+        ..close()
+        ..moveTo(360, 42)
+        ..quadraticBezierTo(299, 46, 274, 59)
+        ..quadraticBezierTo(328, 60, 360, 73)
+        ..close(),
+      hillside(wash(0xff426d59, 0xff25494c, 0.82)),
+    );
+    final glint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.5
+      ..color = sunshine.withValues(alpha: 0.66);
+    canvas.drawLine(const Offset(243, 64), const Offset(274, 64), glint);
+    canvas.drawLine(const Offset(253, 70), const Offset(268, 70), glint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ShorePainter oldDelegate) =>
+      oldDelegate.paper != paper || oldDelegate.night != night;
 }
 
 class _RipplePainter extends CustomPainter {

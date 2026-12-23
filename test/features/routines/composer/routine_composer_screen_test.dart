@@ -79,6 +79,60 @@ void main() {
     expect(firstStepField.focusNode?.hasFocus, isTrue);
   });
 
+  testWidgets('step actions wrap and announce selection at large text sizes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = FakeRoutineComposerDraftRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: composerOverrides(repository),
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 800),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: RoutineComposerScreen.newDraft(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder option(String name, bool active) => find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.label == name &&
+          widget.properties.selected == active,
+    );
+    expect(option('Required', true), findsOneWidget);
+    for (final name in ['Photo', 'Voice tip']) {
+      expect(
+        tester.getSize(option(name, false)).height,
+        greaterThanOrEqualTo(48),
+      );
+    }
+    await tester.ensureVisible(find.text('Photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Photo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(option('Photo', true), findsOneWidget);
+    expect(
+      find.text('A photo will be required to complete this step.'),
+      findsOneWidget,
+    );
+    final confirmation = tester.getRect(find.text('Ready to finish'));
+    expect(confirmation.left, greaterThanOrEqualTo(0));
+    expect(confirmation.right, lessThanOrEqualTo(360));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets(
     'an optional description saves multiline instructions without creating extra steps',
     (tester) async {

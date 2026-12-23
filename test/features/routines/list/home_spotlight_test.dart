@@ -26,6 +26,7 @@ import 'package:pebble_routines/features/history/ui/routine_run_detail_screen.da
 import 'package:pebble_routines/features/routines/list/providers/home_hero_state_provider.dart';
 import 'package:pebble_routines/features/routines/list/providers/routine_list_provider.dart';
 import 'package:pebble_routines/features/routines/list/ui/home_hero_widgets.dart';
+import 'package:pebble_routines/features/routines/list/ui/home_ripple_stone.dart';
 import 'package:pebble_routines/features/routines/list/ui/routine_list_screen.dart';
 import 'package:pebble_routines/features/settings/data/player_settings_provider.dart';
 import 'package:pebble_routines/features/subscription/providers/subscription_provider.dart';
@@ -1078,6 +1079,16 @@ void _checkedTests() {
 
     expect(find.byKey(const ValueKey('home_hero_status')), findsOneWidget);
     expect(find.textContaining('Checked today'), findsOneWidget);
+    final drawing = find.byType(HomeRippleStone);
+    expect(tester.widget<HomeRippleStone>(drawing).checked, isTrue);
+    expect(
+      tester.getBottomLeft(drawing).dy,
+      lessThan(tester.getTopLeft(find.textContaining('Checked today')).dy),
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('home_hero_cta'))).height,
+      greaterThanOrEqualTo(48),
+    );
     expect(find.text('8:04\u00a0AM'), findsOneWidget);
     expect(find.text('Step 0'), findsNothing);
     expect(find.text('Run again'), findsOneWidget);
@@ -1087,9 +1098,14 @@ void _checkedTests() {
     // The status still opens the check after expanding steps.
     await tester.tap(find.byKey(const ValueKey('home_hero_status')));
     await tester.pumpAndSettle();
-    expect(find.byType(RoutineRunDetailScreen), findsOneWidget);
-    expect(find.text('Start'), findsNothing);
-    expect(find.text('Steps'), findsNothing);
+    final details = tester.widget<RoutineRunDetailScreen>(
+      find.byType(RoutineRunDetailScreen),
+    );
+    expect(details.run.finishedAt, finishedAt);
+    expect(details.run.routineId, '1');
+    // The detail view has its own Steps heading. Home's editor stays behind.
+    expect(find.byKey(const ValueKey('home_hero_cta')), findsNothing);
+    expect(find.byKey(const ValueKey('home_hero_preview_list')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1115,6 +1131,10 @@ void _checkedTests() {
     );
 
     expect(find.textContaining('Checked 3 of 4 · 1 skipped'), findsOneWidget);
+    expect(
+      tester.widget<HomeRippleStone>(find.byType(HomeRippleStone)).checked,
+      isFalse,
+    );
     final status = tester.widget<Text>(
       find.byKey(const ValueKey('home_hero_status_text')),
     );
@@ -1183,6 +1203,10 @@ void _checkedTests() {
     expect(find.byKey(const ValueKey('home_hero_status')), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
     expect(find.text('Saved at step 3 of 5'), findsOneWidget);
+    expect(
+      tester.widget<HomeRippleStone>(find.byType(HomeRippleStone)).checked,
+      isFalse,
+    );
     // Its own run is in the hero, so no separate resume card.
     expect(find.byKey(const ValueKey('home_resume_card')), findsNothing);
   });

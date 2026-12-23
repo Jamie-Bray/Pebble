@@ -7,7 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pebble_routines/core/theme/pebble_fonts.dart';
 import 'package:pebble_routines/core/theme/tokens.dart';
 import 'package:pebble_routines/core/ui/pebble_buttons.dart';
-import 'package:pebble_routines/core/ui/pebble_cairn.dart';
+import 'package:pebble_routines/features/routines/list/ui/home_ripple_stone.dart';
 import 'package:pebble_routines/core/ui/pebble_navigation.dart';
 import 'package:pebble_routines/core/navigation/app_shell.dart';
 import 'package:pebble_routines/core/theme/colors.dart';
@@ -128,49 +128,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             body: SafeArea(
               child: Column(
                 children: [
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    child: _currentPage > 0
-                        ? Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-                            child: SizedBox(
-                              height: PebbleBackButton.size,
-                              child: Row(
-                                children: [
-                                  PebbleBackButton(
-                                    onPressed: () =>
-                                        _goToPage(_currentPage - 1),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : const Padding(
-                            padding: EdgeInsets.fromLTRB(16, 8, 16, 2),
-                            child: SizedBox(height: PebbleBackButton.size),
-                          ),
-                  ),
-                  if (_currentPage != 0)
+                  if (_currentPage > 0)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(2, (index) {
-                          final isActive = index == _currentPage;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            width: isActive ? 22 : 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: isActive
-                                  ? Theme.of(context).colorScheme.primary
-                                  : foundation.borderSubtle,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          );
-                        }),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: PebbleBackButton(
+                          onPressed: () => _goToPage(_currentPage - 1),
+                        ),
                       ),
                     ),
                   Expanded(
@@ -217,251 +182,84 @@ class _WelcomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final foundation = context.darkFoundation;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 4, 28, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minHeight: constraints.maxHeight,
                     ),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _WelcomeWordmark(
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            'pebble.',
+                            semanticsLabel: 'Pebble',
+                            style: PebbleFonts.serif(
+                              fontSize: 33,
+                              height: 1.1,
+                              fontStyle: FontStyle.italic,
+                              color: foundation.textPrimary,
+                            ),
+                          ),
+                        ),
+                        HomeRippleStone(
                           color: Theme.of(context).colorScheme.primary,
+                          stoneWidth: 160,
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 16),
-                            _WelcomeStatement(
-                              primaryColor: foundation.textPrimary,
-                              mutedColor: foundation.textSecondary,
-                              accentColor: Theme.of(
-                                context,
-                              ).colorScheme.primary,
-                            ),
-                            const SizedBox(height: 18),
-                            _WelcomeRule(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'For the checks you\nalready do.',
-                              style: PebbleFonts.serif(
-                                color: foundation.textPrimary.withValues(
-                                  alpha: 0.94,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(26, 12, 26, 20),
+                          child: Column(
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'One check at a time.',
+                                  textAlign: TextAlign.center,
+                                  style: PebbleFonts.serif(
+                                    fontSize: 39,
+                                    height: 1.08,
+                                    letterSpacing: -0.8,
+                                    color: foundation.textPrimary,
+                                  ),
                                 ),
-                                fontSize: 21,
-                                fontWeight: FontWeight.w400,
-                                height: 1.32,
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  const TextSpan(
-                                    text:
-                                        'Pebble walks you through the checks you do ',
-                                  ),
-                                  TextSpan(
-                                    text:
-                                        'before you leave the house, lock up or go to bed. ',
-                                    style: TextStyle(
-                                      color: foundation.textPrimary.withValues(
-                                        alpha: 0.82,
-                                      ),
-                                      fontWeight: FontWeight.w400,
-                                    ),
-                                  ),
-                                  const TextSpan(
-                                    text:
-                                        "Check off each step as you go and add a photo when you want proof. Pebble keeps the time, so you can look back instead of wondering whether you did it.",
-                                  ),
-                                ],
+                              const SizedBox(height: 16),
+                              Text(
+                                'Make a routine for things you check often, like leaving the house. Pebble records when you finish each step.',
+                                textAlign: TextAlign.center,
+                                style: PebbleFonts.sans(
+                                  fontSize: 17,
+                                  height: 1.45,
+                                  color: context.readableSecondaryText,
+                                ),
                               ),
-                              style: PebbleFonts.sans(
-                                color: foundation.textSecondary,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w300,
-                                height: 1.72,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                        const SizedBox.shrink(),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 18),
-          _WelcomeActions(
-            onContinue: onContinue,
-            onExplore: onExplore,
-            onSkip: onSkip,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WelcomeWordmark extends StatelessWidget {
-  const _WelcomeWordmark({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final lineColor = color.withValues(alpha: 0.35);
-
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [Colors.transparent, lineColor]),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        // The brand mark, not a record of steps: hide the cairn's own label.
-        const ExcludeSemantics(
-          child: PebbleCairn(total: 3, size: 44, showCount: false),
-        ),
-        const SizedBox(width: PebbleSpacing.xs),
-        Text(
-          'pebble.',
-          semanticsLabel: 'Pebble',
-          style: PebbleFonts.serif(
-            color: color,
-            fontSize: 26,
-            fontStyle: FontStyle.italic,
-            height: 1,
-            letterSpacing: -0.3,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Container(
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [lineColor, Colors.transparent]),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WelcomeStatement extends StatelessWidget {
-  const _WelcomeStatement({
-    required this.primaryColor,
-    required this.mutedColor,
-    required this.accentColor,
-  });
-
-  final Color primaryColor;
-  final Color mutedColor;
-  final Color accentColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = PebbleFonts.serif(
-      fontSize: 44,
-      fontStyle: FontStyle.italic,
-      fontWeight: FontWeight.w400,
-      height: 1.02,
-      letterSpacing: -0.4,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('A', style: style.copyWith(color: primaryColor)),
-        _StruckWelcomeWord(
-          text: 'habit tracker',
-          textStyle: style.copyWith(color: mutedColor),
-          strikeColor: accentColor,
-        ),
-        Text('reliable', style: style.copyWith(color: accentColor)),
-        Text('kind of check.', style: style.copyWith(color: primaryColor)),
-      ],
-    );
-  }
-}
-
-class _StruckWelcomeWord extends StatelessWidget {
-  const _StruckWelcomeWord({
-    required this.text,
-    required this.textStyle,
-    required this.strikeColor,
-  });
-
-  final String text;
-  final TextStyle textStyle;
-  final Color strikeColor;
-
-  @override
-  Widget build(BuildContext context) {
-    // One line, scaled down if it has to be: the strike is drawn across the
-    // word's own width, so it never lands between two wrapped lines.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Stack(
-        alignment: Alignment.centerLeft,
-        children: [
-          Text(text, maxLines: 1, softWrap: false, style: textStyle),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: 0,
-            child: Align(
-              alignment: const Alignment(0, 0.08),
-              child: Container(
-                height: 2,
-                decoration: BoxDecoration(
-                  color: strikeColor.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WelcomeRule extends StatelessWidget {
-  const _WelcomeRule({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 36,
-      height: 1.5,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(1),
-        gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.3)]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(26, 0, 26, 12),
+              child: _WelcomeActions(
+                onContinue: onContinue,
+                onExplore: onExplore,
+                onSkip: onSkip,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -481,6 +279,7 @@ class _WelcomeActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PebbleButton.primary(
@@ -489,9 +288,8 @@ class _WelcomeActions extends StatelessWidget {
           trailingIcon: LucideIcons.arrowRight,
         ),
         const SizedBox(height: PebbleSpacing.sm),
-        PebbleButton.secondary(
+        PebbleButton.tertiary(
           onPressed: onExplore,
-          icon: LucideIcons.sparkles,
           label: 'See what Pebble can do',
         ),
         const SizedBox(height: PebbleSpacing.xs),

@@ -66,7 +66,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      // No theme step and no practice run: one example step with circles.
+      // The optional introduction leads to the same example as Get started.
       expect(find.text('One step at a time'), findsOneWidget);
       expect(find.text('1 of 3'), findsOneWidget);
       expect(find.text('Stove and oven dials off'), findsOneWidget);
@@ -74,7 +74,7 @@ void main() {
     },
   );
 
-  testWidgets('three taps through the circles go to "Time to build your own"', (
+  testWidgets('the tour teaches the current player controls before creation', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({'has_completed_onboarding': false});
@@ -113,9 +113,12 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Photo steps'), findsOneWidget);
+    expect(find.textContaining('Take photo'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Tick it off'), findsOneWidget);
+    expect(find.textContaining('Complete step'), findsOneWidget);
+    expect(find.textContaining('Example · Checked at'), findsOneWidget);
     expect(prefs.getBool('has_completed_onboarding'), isFalse);
     await tester.tap(find.text('Build your first routine'));
     await tester.pumpAndSettle();
@@ -124,7 +127,7 @@ void main() {
     expect(find.text('Time to build\nyour own.'), findsOneWidget);
   });
 
-  testWidgets('skipping the circles goes to "Time to build your own"', (
+  testWidgets('skipping the tour goes to "Time to build your own"', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({'has_completed_onboarding': false});

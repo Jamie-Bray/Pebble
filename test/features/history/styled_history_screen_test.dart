@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pebble_routines/core/database/local_db.dart';
@@ -88,6 +89,31 @@ void main() {
       expect(runs.first.routineTitle, 'Bedtime');
     },
   );
+
+  testWidgets('History tabs work from a keyboard at double text size', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester, [_run('Leaving the house', DateTime.now())]);
+    expect(find.textContaining('1 skipped'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    Future<void> activate(String tab) async {
+      final button = find.widgetWithText(TextButton, tab);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      Focus.of(tester.element(find.text(tab))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+    }
+
+    await activate('Photos');
+    expect(find.text('No photos yet'), findsOneWidget);
+    await activate('Timeline');
+    expect(find.text('Leaving the house'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('A search from Home shows its query and can be cleared', (
     tester,

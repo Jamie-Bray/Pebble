@@ -1,4 +1,5 @@
 // What sign-in, sign-out and app start leave behind for backup.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -185,6 +186,64 @@ void main() {
     expect(next.bootstrapStatus, BootstrapStatus.idle);
   });
 
+  for (final fails in [true, false]) {
+    test(
+      'a late restore cannot undo sign-out (restore fails: $fails)',
+      () async {
+        final restore = _DelayedRestore();
+        final container = await _container(
+          _FakeAuthRepository(stored: _accountA),
+          extraOverrides: [
+            cloudRestoreCoordinatorProvider.overrideWithValue(restore),
+            cloudBackupConsentControllerProvider.overrideWith(
+              (ref) => _AcceptedConsentController(
+                CloudBackupConsentState(
+                  isLoading: false,
+                  record: _consent(),
+                  lastError: null,
+                  isRemoteConfirmed: true,
+                ),
+                prefs: ref.read(sharedPreferencesProvider),
+                auth: ref.read(authSessionProvider),
+              ),
+            ),
+          ],
+        );
+        final controller = container.read(authControllerProvider.notifier);
+        await pumpEventQueue();
+        final account =
+            container.read(subscriptionAccountControllerProvider.notifier)
+                as _TestSubscriptionAccountController;
+        account.become(
+          _premiumAccount(
+            userId: _accountA.userId,
+            status: BootstrapStatus.idle,
+          ),
+        );
+        final refresh = controller.refreshCloudAccessAfterEntitlementChange(
+          refreshEntitlement: false,
+        );
+        await Future.any([restore.started.future, refresh]);
+        expect(restore.started.isCompleted, isTrue);
+        await controller.signOut();
+        if (fails) {
+          restore.finish.completeError(const SocketException('offline'));
+        } else {
+          restore.finish.complete();
+        }
+        await refresh;
+
+        final session = container.read(authSessionProvider);
+        expect(session.isSignedIn, isFalse);
+        expect(session.userId, isNull);
+        final after = container.read(subscriptionAccountControllerProvider);
+        expect(after.userId, isNull);
+        expect(after.bootstrapStatus, BootstrapStatus.idle);
+        expect(after.lastSyncError, isNull);
+      },
+    );
+  }
+
   test('a failed restore leaves a retryable error, not "preparing"', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -321,6 +380,17 @@ class _AcceptedConsentController extends CloudBackupConsentController {
 
   @override
   Future<void> load() async {}
+}
+
+class _DelayedRestore implements CloudRestoreCoordinator {
+  final started = Completer<void>();
+  final finish = Completer<void>();
+
+  @override
+  Future<void> bootstrapAndMerge(String ownerUserId) {
+    started.complete();
+    return finish.future;
+  }
 }
 
 class _ThrowingRestoreCoordinator implements CloudRestoreCoordinator {

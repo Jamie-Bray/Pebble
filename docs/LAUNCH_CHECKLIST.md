@@ -2,8 +2,10 @@
 
 **23 December 2026 · Worldwide target · Android first · Hold public release**
 
-Start from [Home editing on main](https://github.com/Jamie-Bray/Pebble/pull/68).
-The sprint changes need a green PR and a signed candidate. A successful GitHub
+The [launch fixes](https://github.com/Jamie-Bray/Pebble/pull/69) and
+[first visual sprint](https://github.com/Jamie-Bray/Pebble/pull/70) passed CI
+and merged into main. See the [sign-in and backup guide](ACCOUNT_AND_BACKUP.md)
+when testing a signed candidate. A successful GitHub
 run does not prove the stores, payments, email delivery or a restore on another
 device work. Record the commit, build, device, date and result when checking
 an item. Keep account details, keys, receipts and personal photos out of Git.
@@ -28,14 +30,17 @@ an item. Keep account details, keys, receipts and personal photos out of Git.
 - [ ] **Jamie** · Cloudflare mail routing is configured at the domain level.
   Check that support@pebbleroutines.com and privacy@pebbleroutines.com
   receive mail. Confirm the outstanding owner details in [store notes](store/OWNER_NOTES.md).
-- [ ] **Release lead** · Verify CI on the final commit including the separate
-  screenshot step. The local Android dry run found production variables but
-  no local signing configuration. Verify Codemagic has the existing upload
-  key and production group. Check the current highest Play build including
-  unassigned uploads. The project is at 1.0.0+39. Do not assume the next number
-  is 40. Use [the signed build guide](BUILD_AND_RELEASE.md), one build at a time.
+- [ ] **Release lead** · Verify CI on the candidate commit including the separate
+  screenshot step. On 23 December the complete Play bundle list showed 39
+  as the highest upload and the active internal test. Build 40 is the next
+  candidate. Recheck before upload to avoid a version collision. Follow
+  [the signed build guide](BUILD_AND_RELEASE.md), one build at a time.
 - [ ] **Jamie and release lead** · Check the UK store plans, RevenueCat offering
-  and Personal Premium entitlement. Target £1.79 monthly and £14.99 annually.
+  and Personal Premium entitlement. On 23 December Play Console showed
+  `personal_premium` with active `monthly` and `yearly` plans in 175 markets.
+  **The UK plans still show £0.89 and £6.49.** The intended UK prices are
+  £1.79 monthly and £14.99 annually. Resolve the difference in the store
+  before launch and keep the app on the live store offer.
   Verify each price and renewal period against the actual Play confirmation
   sheet and another locale. Prices come from the store through RevenueCat.
   Offline or missing offers must not allow a purchase at an invented price.

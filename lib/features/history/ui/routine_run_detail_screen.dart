@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +14,7 @@ import 'package:pebble_routines/core/share/share_messages.dart';
 import 'package:pebble_routines/core/theme/colors.dart';
 import 'package:pebble_routines/features/ai_photo/ai_photo_ui.dart';
 import 'package:pebble_routines/core/theme/tokens.dart';
-import 'package:pebble_routines/core/ui/pebble_navigation.dart';
+import 'package:pebble_routines/core/theme/pebble_fonts.dart';
 import 'package:pebble_routines/core/ui/adaptive_layout.dart';
 import 'package:pebble_routines/core/ui/pebble_photo_gallery_viewer.dart';
 import 'package:pebble_routines/core/ui/pebble_time.dart';
@@ -77,27 +76,44 @@ class _RunTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final completionData = _parseCompletionData();
     final steps = _stepsFromCompletionData(completionData);
+    final photoCount = _collectRunPhotoRefs().length;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: _getGradientDecoration(context),
-        child: SafeArea(
+      backgroundColor: context.darkFoundation.bgBase,
+      body: SafeArea(
+        child: AdaptiveContentWidth(
           child: Column(
             children: [
-              _buildHeader(
-                context,
-                steps,
-                proofStorage,
-                showSyncState: showSyncState,
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Row(
+                  children: [
+                    const BackButton(),
+                    const Spacer(),
+                    if (photoCount > 0)
+                      IconButton(
+                        tooltip: 'View photos',
+                        icon: const Icon(LucideIcons.camera, size: 21),
+                        onPressed: () =>
+                            _showRunPhotosVault(context, steps, proofStorage),
+                      ),
+                    if (onShare != null)
+                      Builder(
+                        builder: (buttonContext) => IconButton(
+                          key: const ValueKey('run_detail_share'),
+                          icon: const Icon(LucideIcons.share, size: 21),
+                          tooltip: 'Share',
+                          onPressed: () => onShare!(buttonContext),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               Expanded(
-                child: _buildTimeline(
-                  context,
-                  steps,
-                  completionData,
-                  proofStorage,
-                ),
+                child: _buildTimeline(steps, completionData, photoCount),
               ),
             ],
           ),
@@ -108,169 +124,83 @@ class _RunTimeline extends StatelessWidget {
 
   Widget _buildHeader(
     BuildContext context,
-    List<RoutineStep> steps,
-    RoutineSessionProofStorage proofStorage, {
-    required bool showSyncState,
-  }) {
+    Map<String, dynamic>? completionData,
+    int photoCount,
+  ) {
     final foundation = context.darkFoundation;
     final title = run.routineTitle.trim().isEmpty
         ? 'Deleted routine'
         : run.routineTitle.trim();
-    final completionData = _parseCompletionData();
-    final completedWindow = _formatCompletedWindow(completionData);
-    final photoRefs = _collectRunPhotoRefs();
     final duration = _runDuration(completionData);
     final tally = RunStepTally.fromCompletionData(completionData);
-    final completedAccent = context.readableAccentText(
-      Theme.of(context).colorScheme.primary,
-    );
     final syncState = showSyncState ? _syncStateForRun() : null;
-    final photoLabel = photoRefs.length == 1 ? 'Photo taken' : 'Photos taken';
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              PebbleBackButton(
-                onPressed: () {
-                  Navigator.of(context).maybePop();
-                },
-              ),
-              const Spacer(),
-              if (photoRefs.isNotEmpty)
-                _buildPhotoShortcutButton(context, steps, proofStorage),
-              if (onShare != null) ...[
-                const SizedBox(width: 10),
-                Builder(
-                  builder: (buttonContext) => PebbleGlassIconButton(
-                    key: const ValueKey('run_detail_share'),
-                    icon: LucideIcons.share,
-                    tooltip: 'Share',
-                    onPressed: () => onShare!(buttonContext),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text(
-            'COMPLETED',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
-              color: completedAccent,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
             _punctuatedTitle(title),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
             style: PebbleType.of(
               context,
             ).title1.copyWith(color: foundation.textPrimary),
           ),
-          const SizedBox(height: 7),
-          Text(
-            completedWindow,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: foundation.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _formatCompletedWindow(context, completionData),
+          style: TextStyle(fontSize: 14, color: context.readableSecondaryText),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 18,
+            runSpacing: 16,
             children: [
-              Expanded(
-                child: _RunStatCard(
-                  key: const ValueKey('run_detail_steps_done'),
-                  value: '${tally.done} of ${tally.total}',
-                  label: tally.skipped > 0
-                      ? 'Done · ${tally.skipped} skipped'
-                      : 'Steps done',
-                  semanticsLabel: tally.summary.replaceFirst(
-                    ' steps',
-                    ' steps done',
-                  ),
-                  valueColor: completedAccent,
+              _RunStat(
+                key: const ValueKey('run_detail_steps_done'),
+                value: '${tally.done} of ${tally.total}',
+                label: tally.skipped > 0
+                    ? 'Done · ${tally.skipped} skipped'
+                    : 'Steps done',
+                semanticsLabel: tally.summary.replaceFirst(
+                  ' steps',
+                  ' steps done',
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _RunStatCard(
-                  value: duration == null ? '--' : _formatDuration(duration),
-                  label: 'Duration',
-                ),
+              _RunStat(
+                value: duration == null ? '–' : _formatDuration(duration),
+                label: 'Duration',
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _RunStatCard(
-                  value: '${photoRefs.length}',
-                  label: photoLabel,
-                ),
+              _RunStat(
+                value: '$photoCount',
+                label: photoCount == 1 ? 'Photo taken' : 'Photos taken',
               ),
             ],
           ),
-          if (syncState != null) ...[
-            const SizedBox(height: 10),
-            _RunBackupLine(state: syncState),
-          ],
-          const SizedBox(height: 18),
-          Container(height: 1, color: foundation.borderSubtle),
-          const SizedBox(height: 14),
-          Text(
-            'STEPS',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
-              color: context.readableSecondaryText,
+        ),
+        if (syncState != null) ...[
+          const SizedBox(height: 12),
+          _RunBackupLine(state: syncState),
+        ],
+        const SizedBox(height: 22),
+        Divider(height: 1, color: foundation.borderSubtle),
+        const SizedBox(height: 20),
+        Semantics(
+          header: true,
+          child: Text(
+            'Steps',
+            style: PebbleFonts.serif(
+              fontSize: 24,
+              color: foundation.textPrimary,
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPhotoShortcutButton(
-    BuildContext context,
-    List<RoutineStep> steps,
-    RoutineSessionProofStorage proofStorage,
-  ) {
-    const accentColor = Color(0xFF4A5D4E); // Keep our forest green accent
-
-    return InkWell(
-      onTap: () {
-        _showRunPhotosVault(context, steps, proofStorage);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: accentColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: accentColor.withValues(alpha: 0.15)),
         ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(LucideIcons.camera, size: 16, color: accentColor),
-            SizedBox(width: 8),
-            Text(
-              'View photos',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: accentColor,
-              ),
-            ),
-          ],
-        ),
-      ),
+        const SizedBox(height: 18),
+      ],
     );
   }
 
@@ -373,52 +303,48 @@ class _RunTimeline extends StatelessWidget {
   }
 
   Widget _buildTimeline(
-    BuildContext context,
     List<RoutineStep> steps,
     Map<String, dynamic>? completionData,
-    RoutineSessionProofStorage proofStorage,
+    int photoCount,
   ) {
-    if (steps.isEmpty) {
-      return _buildEmptyState();
-    }
-
     final stepData = completionData?['steps'] as List<dynamic>? ?? [];
 
-    return AdaptiveContentWidth(
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 36),
-        itemCount: steps.length,
-        itemBuilder: (context, index) {
-          final step = steps[index];
-          final stepCompletion = stepData.length > index
-              ? stepData[index] as Map<String, dynamic>?
-              : null;
-          // Runs saved before per-step records existed were only stored on
-          // finish, so they read as done (matching the History list).
-          final hasStepRecords = stepData.isNotEmpty;
-          final isSkipped = isStepSkipped(stepCompletion);
-          final isCompleted = hasStepRecords
-              ? isStepDone(stepCompletion)
-              : true;
-          final completedAt = DateTime.tryParse(
-            stepCompletion?['completedAt']?.toString() ?? '',
-          );
+    // Only the navigation controls stay fixed. Large titles, summaries and
+    // photos can scroll without squeezing the list into a smaller viewport.
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 36),
+      itemCount: steps.isEmpty ? 2 : steps.length + 1,
+      itemBuilder: (context, item) {
+        if (item == 0) return _buildHeader(context, completionData, photoCount);
+        if (steps.isEmpty) return _buildEmptyState();
+        final index = item - 1;
+        final step = steps[index];
+        final stepCompletion = stepData.length > index
+            ? stepData[index] as Map<String, dynamic>?
+            : null;
+        // Runs saved before per-step records existed were only stored on
+        // finish, so they read as done (matching the History list).
+        final hasStepRecords = stepData.isNotEmpty;
+        final isSkipped = isStepSkipped(stepCompletion);
+        final isCompleted = hasStepRecords ? isStepDone(stepCompletion) : true;
+        final completedAt = DateTime.tryParse(
+          stepCompletion?['completedAt']?.toString() ?? '',
+        );
 
-          return _buildTimelineItem(
-            context: context,
-            step: step,
-            stepIndex: index,
-            isCompleted: isCompleted,
-            isSkipped: isSkipped,
-            hasStepRecord: hasStepRecords,
-            completedAt: completedAt,
-            isLast: index == steps.length - 1,
-            stepPhotos: stepCompletion?['photos'] as List<dynamic>? ?? [],
-            note: cleanStepNote(stepCompletion?['note']),
-            proofStorage: proofStorage,
-          );
-        },
-      ),
+        return _buildTimelineItem(
+          context: context,
+          step: step,
+          stepIndex: index,
+          isCompleted: isCompleted,
+          isSkipped: isSkipped,
+          hasStepRecord: hasStepRecords,
+          completedAt: completedAt,
+          isLast: index == steps.length - 1,
+          stepPhotos: stepCompletion?['photos'] as List<dynamic>? ?? [],
+          note: cleanStepNote(stepCompletion?['note']),
+          proofStorage: proofStorage,
+        );
+      },
     );
   }
 
@@ -436,183 +362,131 @@ class _RunTimeline extends StatelessWidget {
     required RoutineSessionProofStorage proofStorage,
   }) {
     final foundation = context.darkFoundation;
-    final timeString = completedAt != null
-        ? DateFormat.jm().format(completedAt)
-        : null;
-
-    Color indicatorColor;
-    Color borderColor;
-    Widget indicatorChild;
-
-    if (isCompleted) {
-      indicatorColor = const Color(0xFF2F4A36);
-      borderColor = indicatorColor;
-      indicatorChild = const Icon(
-        LucideIcons.check,
-        color: Color(0xFFB9D6AC),
-        size: 13,
-      );
-    } else if (isSkipped) {
-      indicatorColor = foundation.surfaceHigh;
-      borderColor = const Color(0xFF708090);
-      indicatorChild = const Icon(
-        LucideIcons.stepForward,
-        color: Color(0xFFB8C0C8),
-        size: 13,
-      );
-    } else {
-      indicatorColor = foundation.surfaceHigh;
-      borderColor = foundation.borderSubtle;
-      indicatorChild = Text(
-        '${stepIndex + 1}',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: context.readableSecondaryText,
-        ),
-      );
-    }
-
-    final hasPhotos = stepPhotos.isNotEmpty;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  color: indicatorColor,
-                  border: Border.all(color: borderColor.withValues(alpha: 0.6)),
-                ),
-                child: Center(child: indicatorChild),
-              ),
-              if (!isLast)
-                Container(
-                  width: 1,
-                  // A note adds a line or two to the card.
-                  height: (hasPhotos ? 128 : 58) + (note == null ? 0 : 30),
-                  color: foundation.borderSubtle,
-                ),
-            ],
+    final accent = isCompleted
+        ? context.readableAccentText(Theme.of(context).colorScheme.primary)
+        : context.readableSecondaryText;
+    final stepLabel = 'Step ${stepIndex + 1}';
+    final status = isSkipped
+        ? '$stepLabel · Skipped'
+        : (!isCompleted && hasStepRecord)
+        ? '$stepLabel · Not done'
+        : stepLabel;
+    final title = Text(
+      _getStepTitle(step),
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: foundation.textPrimary,
+      ),
+    );
+    final time = completedAt == null
+        ? null
+        : Text(
+            formatCheckTime(context, completedAt).replaceAll(' ', '\u00a0'),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: foundation.textPrimary,
+            ),
+          );
+    final stackTime =
+        MediaQuery.textScalerOf(context).scale(14) > 17 ||
+        MediaQuery.sizeOf(context).width < 340;
+    return Stack(
+      children: [
+        if (!isLast)
+          PositionedDirectional(
+            start: 16.5,
+            top: 39,
+            bottom: 5,
+            width: 1,
+            child: ColoredBox(color: foundation.borderSubtle),
           ),
-
-          const SizedBox(width: 14),
-
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-                  decoration: BoxDecoration(
-                    color: foundation.surfaceLow,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: hasPhotos
-                          ? const Color(0xFF8D6B45).withValues(alpha: 0.28)
-                          : foundation.borderSubtle,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 28),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: accent.withValues(alpha: .10),
+                child: Icon(
+                  isCompleted
+                      ? LucideIcons.check
+                      : isSkipped
+                      ? LucideIcons.stepForward
+                      : LucideIcons.minus,
+                  size: 17,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (time == null || stackTime) ...[
+                      title,
+                      if (time != null) time,
+                    ] else
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _getStepTitle(step),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: foundation.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  isSkipped
-                                      ? 'Step ${stepIndex + 1} · Skipped'
-                                      : (!isCompleted && hasStepRecord)
-                                      ? 'Step ${stepIndex + 1} · Not done'
-                                      : 'Step ${stepIndex + 1}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.readableSecondaryText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (timeString != null) ...[
-                            const SizedBox(width: 10),
-                            Text(
-                              timeString,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: context.readableSecondaryText,
-                              ),
-                            ),
-                          ],
+                          Expanded(child: title),
+                          const SizedBox(width: 10),
+                          time,
                         ],
                       ),
-
-                      if (note != null) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          key: const ValueKey('run-step-note'),
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Icon(
-                                LucideIcons.pencilLine,
-                                size: 13,
+                    const SizedBox(height: 4),
+                    Text(
+                      status,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.readableSecondaryText,
+                      ),
+                    ),
+                    if (note != null) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        key: const ValueKey('run-step-note'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Icon(
+                              LucideIcons.pencilLine,
+                              size: 13,
+                              color: context.readableSecondaryText,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              note,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.4,
+                                fontStyle: FontStyle.italic,
                                 color: context.readableSecondaryText,
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                note,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  height: 1.4,
-                                  fontStyle: FontStyle.italic,
-                                  color: context.readableSecondaryText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (stepPhotos.isNotEmpty)
-                        _buildPhotosSection(
-                          stepPhotos,
-                          proofStorage,
-                          stepTitle: _getStepTitle(step),
-                        ),
+                          ),
+                        ],
+                      ),
                     ],
-                  ),
+                    if (stepPhotos.isNotEmpty)
+                      _buildPhotosSection(
+                        stepPhotos,
+                        proofStorage,
+                        stepTitle: _getStepTitle(step),
+                      ),
+                  ],
                 ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -639,10 +513,6 @@ class _RunTimeline extends StatelessWidget {
         );
       },
     );
-  }
-
-  BoxDecoration _getGradientDecoration(BuildContext context) {
-    return BoxDecoration(color: context.darkFoundation.bgBase);
   }
 
   List<RoutineStep> _stepsFromCompletionData(Map<String, dynamic>? data) {
@@ -752,19 +622,22 @@ class _RunTimeline extends StatelessWidget {
     return null;
   }
 
-  String _formatCompletedWindow(Map<String, dynamic>? data) {
+  String _formatCompletedWindow(
+    BuildContext context,
+    Map<String, dynamic>? data,
+  ) {
     final start = DateTime.tryParse(data?['startTime']?.toString() ?? '');
     final end =
         DateTime.tryParse(data?['endTime']?.toString() ?? '') ?? run.finishedAt;
-    final date = DateFormat.yMMMd().format(end);
-    final endTime = DateFormat.jm().format(end);
+    final date = DateFormat.yMMMd().format(end.toLocal());
+    final endTime = formatCheckTime(context, end).replaceAll(' ', '\u00a0');
 
     if (start == null || end.isBefore(start)) {
-      return '$date - $endTime';
+      return '$date · $endTime';
     }
 
-    final startTime = DateFormat.jm().format(start);
-    return '$date - $startTime - $endTime';
+    final startTime = formatCheckTime(context, start).replaceAll(' ', '\u00a0');
+    return '$date · $startTime – $endTime';
   }
 
   Map<String, dynamic>? _parseCompletionData() {
@@ -982,73 +855,47 @@ class _RunTimeline extends StatelessWidget {
 
 enum _RunSyncState { synced, pending, failed }
 
-class _RunStatCard extends StatelessWidget {
-  const _RunStatCard({
+class _RunStat extends StatelessWidget {
+  const _RunStat({
     super.key,
     required this.value,
     required this.label,
-    this.valueColor,
     this.semanticsLabel,
   });
 
   final String value;
   final String label;
-  final Color? valueColor;
   final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
-    final foundation = context.darkFoundation;
-    final card = Container(
-      height: 62,
-      padding: const EdgeInsets.fromLTRB(11, 9, 10, 8),
-      decoration: BoxDecoration(
-        color: foundation.surfaceLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: foundation.borderSubtle),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 72),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.05,
-                  fontWeight: FontWeight.w800,
-                  color: valueColor ?? foundation.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.05,
-                  fontWeight: FontWeight.w600,
-                  color: context.readableSecondaryText,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (semanticsLabel == null) return card;
     return Semantics(
-      label: semanticsLabel,
+      // Keep each statistic separate from the other labels in the list header.
+      container: true,
+      label: semanticsLabel ?? '$value $label',
       excludeSemantics: true,
-      child: card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: PebbleFonts.serif(
+              color: context.darkFoundation.textPrimary,
+              fontSize: 23,
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              color: context.readableSecondaryText,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1082,14 +929,16 @@ class _RunBackupLine extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: color),
+        Icon(icon, size: 13, color: context.readableAccentText(color)),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: foundation.textSecondary,
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: foundation.textSecondary,
+            ),
           ),
         ),
       ],

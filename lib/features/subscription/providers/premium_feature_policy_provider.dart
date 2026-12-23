@@ -118,9 +118,17 @@ final premiumFeaturePolicyProvider = Provider<PremiumFeaturePolicy>((ref) {
   );
   final hasServerVerifiedPremium =
       hasActiveLocalPremium &&
+      auth.isSignedIn &&
+      account.hasCachedAccountIdentity &&
+      auth.userId == account.userId &&
       account.entitlementSource == EntitlementSource.serverVerified;
-  final consent = auth.isSignedIn && hasServerVerifiedPremium
+  final currentConsent = hasServerVerifiedPremium
       ? ref.watch(cloudBackupConsentStateProvider)
+      : null;
+  final consent =
+      currentConsent?.record == null ||
+          currentConsent?.record?.userId == auth.userId
+      ? currentConsent
       : null;
   final serverStatus = _serverStatusFor(
     auth: auth,
