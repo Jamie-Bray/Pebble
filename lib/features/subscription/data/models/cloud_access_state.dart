@@ -7,6 +7,9 @@ enum EntitlementSource {
   googlePlay,
   revenueCat,
   serverVerified,
+  // A previously verified plan still covers local features after sign-out.
+  // It cannot authorise any account's server features.
+  cachedServer,
   unknown,
 }
 

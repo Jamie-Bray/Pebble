@@ -87,6 +87,33 @@ void main() {
       expect(policy.userFacingStatus, contains('backup could not be set up'));
     });
 
+    for (final account in [
+      _premiumAccount(source: EntitlementSource.cachedServer),
+      _premiumAccount(
+        source: EntitlementSource.serverVerified,
+      ).copyWith(userId: 'previous-account'),
+    ]) {
+      test(
+        'another account’s ${account.entitlementSource.name} plan stays local',
+        () {
+          final harness = _harness(
+            auth: _signedIn,
+            account: account,
+            consent: _acceptedConsent,
+          );
+          addTearDown(harness.dispose);
+
+          final policy = harness.container.read(premiumFeaturePolicyProvider);
+          expect(policy.localPremiumAccess, LocalPremiumAccess.active);
+          expect(policy.hasPremiumHistoryRetention, isTrue);
+          expect(policy.canUseUnlimitedRoutines, isTrue);
+          expect(policy.hasServerVerifiedPremium, isFalse);
+          expect(policy.canUseSharedAlerts, isFalse);
+          expect(policy.canUseCloudBackup, isFalse);
+        },
+      );
+    }
+
     test('server verified premium unlocks alerts before backup consent', () {
       final harness = _harness(
         auth: _signedIn,

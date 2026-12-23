@@ -37,6 +37,18 @@ final workspaceAccessProvider = Provider<WorkspaceAccessState>((ref) {
   );
 });
 
+// While switching accounts these providers can briefly refer to different
+// people. Never use one account's entitlement with another's backup choice.
+bool _matchesBackupOwner(
+  AuthSessionSummary auth,
+  SubscriptionAccountState account,
+  CloudBackupConsentState? consent,
+) =>
+    auth.isSignedIn &&
+    auth.userId?.isNotEmpty == true &&
+    account.userId == auth.userId &&
+    (consent?.record == null || consent?.record?.userId == auth.userId);
+
 final personalCloudAccessProvider = Provider<PersonalCloudAccessState>((ref) {
   final auth = ref.watch(authSessionProvider);
   final account = ref.watch(subscriptionAccountControllerProvider);
@@ -84,7 +96,8 @@ final personalCloudAccessProvider = Provider<PersonalCloudAccessState>((ref) {
     );
   }
 
-  if (!hasServerVerifiedCloudEntitlement) {
+  if (!hasServerVerifiedCloudEntitlement ||
+      !_matchesBackupOwner(auth, account, consent)) {
     if (_looksPurchaseVerificationFailed(account.entitlementError)) {
       return const PersonalCloudAccessState(
         status: PersonalCloudAccessStatus.verificationFailed,
@@ -204,7 +217,7 @@ final cloudAccessPolicyProvider = Provider<CloudAccessPolicy>((ref) {
   // never queued.
   final consentAccepted = consentConfirmed || (consent?.isAccepted ?? false);
   final personalBase =
-      auth.isSignedIn &&
+      _matchesBackupOwner(auth, account, consent) &&
       hasServerVerifiedCloudEntitlement &&
       !accountSwitchBlocked &&
       cachedOwnerUserId != null;

@@ -118,6 +118,13 @@ class AuthController extends StateNotifier<AuthState> {
 
   bool get isConfigured => _repository.isConfigured;
 
+  // A store or backup request can finish after sign-out or a switch. Both
+  // the live session and the local account must still belong to its caller.
+  bool _ownsBackupSession(String userId) =>
+      mounted &&
+      state.activeUserId == userId &&
+      _ref.read(subscriptionAccountControllerProvider).userId == userId;
+
   Future<void> beginPremiumUpgrade() async {
     await _ref
         .read(subscriptionAccountControllerProvider.notifier)
@@ -330,11 +337,13 @@ class AuthController extends StateNotifier<AuthState> {
       // current consent, the backup screen offers the explicit choice.
       await _ensureCloudReady(identity.userId);
     } catch (error) {
+      if (!_ownsBackupSession(identity.userId)) return false;
       debugPrint('Backup setup after sign-in failed: ${error.runtimeType}');
       await _ref
           .read(subscriptionAccountControllerProvider.notifier)
           .noteSyncFailure(_backupSetupNotReady);
     }
+    if (!_ownsBackupSession(identity.userId)) return false;
     state = state.copyWith(status: AuthStatus.signedIn, clearError: true);
     return true;
   }
@@ -343,6 +352,7 @@ class AuthController extends StateNotifier<AuthState> {
     final store = _ref.read(cloudBackupConsentStoreProvider);
     if (!store.isEnablePending(userId)) return;
     final record = await store.fetchRecord(userId);
+    if (!_ownsBackupSession(userId)) return;
     // Another phone may have paused backup while this one was offline.
     // A queued retry must never override that decision.
     if (store.isEnablePending(userId) &&
@@ -365,11 +375,14 @@ class AuthController extends StateNotifier<AuthState> {
     if (refreshEntitlement) {
       await _refreshStoreEntitlement();
     }
+    if (!_ownsBackupSession(userId)) return;
     await _completePendingBackupConsent(userId);
+    if (!_ownsBackupSession(userId)) return;
     final consentController = _ref.read(
       cloudBackupConsentControllerProvider.notifier,
     );
     await consentController.load();
+    if (!_ownsBackupSession(userId)) return;
     final consent = _ref.read(cloudBackupConsentControllerProvider);
     if (consent.lastError != null) {
       throw StateError(consent.lastError!);
@@ -381,6 +394,7 @@ class AuthController extends StateNotifier<AuthState> {
           : null,
       consentCheckCompleted: true,
     );
+    if (!_ownsBackupSession(userId)) return;
     state = state.copyWith(status: AuthStatus.signedIn, clearError: true);
   }
 
@@ -420,10 +434,12 @@ class AuthController extends StateNotifier<AuthState> {
     )) {
       try {
         await _completePendingBackupConsent(identity.userId);
+        if (!_ownsBackupSession(identity.userId)) return;
         final consentController = _ref.read(
           cloudBackupConsentControllerProvider.notifier,
         );
         await consentController.load();
+        if (!_ownsBackupSession(identity.userId)) return;
         final consent = _ref.read(cloudBackupConsentControllerProvider);
         if (consent.lastError != null) {
           throw StateError(consent.lastError!);
@@ -436,15 +452,15 @@ class AuthController extends StateNotifier<AuthState> {
           consentCheckCompleted: true,
         );
       } catch (error) {
+        if (!_ownsBackupSession(identity.userId)) return;
         debugPrint(
           'Backup setup after session restore failed: ${error.runtimeType}',
         );
         await _ref
             .read(subscriptionAccountControllerProvider.notifier)
             .noteSyncFailure(_backupSetupNotReady);
-        // The stored auth session is valid. A cloud problem must not turn it
-        // into a misleading "Could not sign in" state on app launch.
-        state = state.copyWith(status: AuthStatus.signedIn, clearError: true);
+        // The session was already restored above. A backup error has no
+        // bearing on whether the person is still signed in.
       }
     }
   }
@@ -459,6 +475,7 @@ class AuthController extends StateNotifier<AuthState> {
     CloudBackupConsentRecord? remotelyConfirmedConsent,
     bool consentCheckCompleted = false,
   }) async {
+    if (!_ownsBackupSession(userId)) return;
     var account = _ref.read(subscriptionAccountControllerProvider);
     if (!_hasPaidPersonalEntitlement(account)) {
       return;
@@ -467,6 +484,7 @@ class AuthController extends StateNotifier<AuthState> {
       final refreshed = await _ref
           .read(subscriptionAccountControllerProvider.notifier)
           .refreshServerVerifiedEntitlement();
+      if (!_ownsBackupSession(userId)) return;
       if (refreshed) {
         account = _ref.read(subscriptionAccountControllerProvider);
       }
@@ -485,6 +503,7 @@ class AuthController extends StateNotifier<AuthState> {
         : store.isRemoteAvailable
         ? await store.fetchRecord(userId)
         : null;
+    if (!_ownsBackupSession(userId)) return;
     if (consentRecord?.userId != userId ||
         consentRecord?.isCurrentAccepted != true) {
       await _ref
@@ -497,6 +516,7 @@ class AuthController extends StateNotifier<AuthState> {
       database: _ref.read(localDbProvider),
       signedInUserId: userId,
     );
+    if (!_ownsBackupSession(userId)) return;
     if (ownership.state == LocalDataOwnershipState.unownedOnly) {
       // Never-owned rows belong to no other account, and sign-in, verified
       // Premium, and current consent are all confirmed above, so the consent
@@ -505,6 +525,7 @@ class AuthController extends StateNotifier<AuthState> {
         database: _ref.read(localDbProvider),
         signedInUserId: userId,
       );
+      if (!_ownsBackupSession(userId)) return;
     }
     if (ownership.blocksCloudSync) {
       await _ref
@@ -523,11 +544,13 @@ class AuthController extends StateNotifier<AuthState> {
     await _ref
         .read(subscriptionAccountControllerProvider.notifier)
         .updateBootstrapStatus(BootstrapStatus.preparing, clearError: true);
+    if (!_ownsBackupSession(userId)) return;
     try {
       await _ref
           .read(cloudRestoreCoordinatorProvider)
           .bootstrapAndMerge(userId);
     } catch (_) {
+      if (!_ownsBackupSession(userId)) return;
       // Every caller either swallows or reports this, so leave a retryable
       // error here rather than a "preparing" state that never ends.
       await _ref
@@ -535,9 +558,11 @@ class AuthController extends StateNotifier<AuthState> {
           .noteSyncFailure(_backupSetupNotReady);
       rethrow;
     }
+    if (!_ownsBackupSession(userId)) return;
     await _ref
         .read(subscriptionAccountControllerProvider.notifier)
         .updateBootstrapStatus(BootstrapStatus.ready, clearError: true);
+    if (!_ownsBackupSession(userId)) return;
     unawaited(_ref.read(cloudSyncCoordinatorProvider).kick());
   }
 
