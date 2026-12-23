@@ -214,7 +214,10 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Spacer(),
-                            HomeRippleStone(color: context.done, width: 160),
+                            HomeRippleStone(
+                              color: context.done,
+                              stoneWidth: 160,
+                            ),
                             const SizedBox(height: PebbleSpacing.xl),
                             Text(
                               'Start with one routine.',
@@ -1854,17 +1857,7 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
     final stone = checked
         ? context.done
         : Theme.of(context).colorScheme.primary;
-    final tint = Color.alphaBlend(
-      stone.withValues(
-        alpha: Theme.of(context).brightness == Brightness.dark ? 0.14 : 0.09,
-      ),
-      foundation.bgBase,
-    );
-    final secondary = ensureContrast(
-      foundation.textSecondary,
-      backgrounds: [tint],
-      strongest: foundation.textPrimary,
-    );
+    final secondary = context.readableSecondaryText;
     final compact = MediaQuery.sizeOf(context).height < 720;
     final expanded = _isPreviewExpanded && steps.isNotEmpty;
 
@@ -1874,10 +1867,12 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Material(
-          color: tint,
-          borderRadius: PebbleRadius.lgAll,
+          type: MaterialType.transparency,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(12, 10, 12, expanded ? 10 : 2),
+            padding: EdgeInsets.only(
+              top: compact ? 2 : 8,
+              bottom: expanded ? 10 : 2,
+            ),
             child: Column(
               children: [
                 Row(
@@ -1941,12 +1936,10 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(
-                          child: HomeRippleStone(
-                            color: stone,
-                            checked: checked && (tally?.skipped ?? 0) == 0,
-                            width: compact ? 116 : 144,
-                          ),
+                        HomeRippleStone(
+                          color: stone,
+                          checked: checked && (tally?.skipped ?? 0) == 0,
+                          stoneWidth: compact ? 116 : 144,
                         ),
                         const SizedBox(height: 6),
                         Row(
@@ -1991,16 +1984,30 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
                     ),
                   ),
                 ),
-                SizedBox(height: compact ? 10 : 14),
+                SizedBox(
+                  height: checked
+                      ? 4
+                      : compact
+                      ? 10
+                      : 14,
+                ),
                 SizedBox(
                   key: const ValueKey('home_hero_cta_box'),
                   child: checked
-                      ? PebbleButton.secondary(
+                      ? TextButton.icon(
                           key: const ValueKey('home_hero_cta'),
-                          expand: false,
+                          style: TextButton.styleFrom(
+                            foregroundColor: context.readableAccentText(
+                              widget.accentColor,
+                            ),
+                            minimumSize: const Size(48, 48),
+                            textStyle: type.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           onPressed: widget.onBegin,
-                          icon: LucideIcons.rotateCcw,
-                          label: 'Run again',
+                          icon: const Icon(LucideIcons.rotateCcw, size: 18),
+                          label: const Text('Run again'),
                         )
                       : PebbleButton.primary(
                           key: const ValueKey('home_hero_cta'),
@@ -2011,7 +2018,13 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
                           label: inProgress ? 'Resume' : 'Start',
                         ),
                 ),
-                SizedBox(height: compact ? 12 : 18),
+                SizedBox(
+                  height: checked
+                      ? 8
+                      : compact
+                      ? 12
+                      : 18,
+                ),
                 Divider(
                   height: 1,
                   thickness: 1,
