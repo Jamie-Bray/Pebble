@@ -499,7 +499,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('preview steps are read-only and edit is explicit', (
+  testWidgets('tapping a preview step opens that step for editing', (
     tester,
   ) async {
     await _pumpHome(
@@ -525,13 +525,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.byType(RoutineComposerScreen), findsNothing);
+    expect(find.byType(RoutineComposerScreen), findsOneWidget);
+    final field = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.controller?.text == 'Pack wallet',
+    );
+    expect(field, findsOneWidget);
+    expect(tester.widget<TextField>(field).focusNode?.hasFocus, isTrue);
     expect(find.byType(RoutinePlayerScreen), findsNothing);
-    expect(find.byTooltip('Routine settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('expanded step list remains read-only', (tester) async {
+  testWidgets('expanded preview opens the selected later step', (tester) async {
     await _pumpHome(
       tester,
       routines: [
@@ -557,12 +562,23 @@ void main() {
     await tester.pump();
 
     await tester.tap(target);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump(const Duration(milliseconds: 350));
+    // The editor scrolls to build off-screen rows after the route opens.
+    await tester.pumpAndSettle();
 
-    expect(find.byType(RoutineComposerScreen), findsNothing);
+    expect(find.byType(RoutineComposerScreen), findsOneWidget);
+    expect(
+      tester
+          .widget<RoutineComposerScreen>(find.byType(RoutineComposerScreen))
+          .config
+          .initialStepIndex,
+      7,
+    );
+    final field = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.controller?.text == 'Long step 8',
+    );
+    expect(field, findsOneWidget);
+    expect(tester.widget<TextField>(field).focusNode?.hasFocus, isTrue);
     expect(find.byType(RoutinePlayerScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
