@@ -462,6 +462,13 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
                                 themeData,
                               );
                             },
+                            onEditStep: (index) => _onEditRoutine(
+                              spotlightRoutine,
+                              initialStepIndex: index,
+                              expectedStep: _stepsForRoutine(
+                                spotlightRoutine,
+                              )[index],
+                            ),
                             onBegin: () {
                               _onPlayRoutine(spotlightRoutine);
                             },
@@ -1060,18 +1067,31 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
     await confirmWidgetRoutineChosen(context, ref, routine);
   }
 
-  Future<void> _onEditRoutine(Routine routine, {int? initialStepIndex}) async {
+  Future<void> _onEditRoutine(
+    Routine routine, {
+    int? initialStepIndex,
+    RoutineStep? expectedStep,
+  }) async {
     // Ensure we edit the latest version from DB (quick-add or in-run patches may have changed it)
     final repo = ref.read(routineRepositoryProvider);
     final fresh = await repo.getRoutineById(routine.id) ?? routine;
     if (!mounted) return;
+    final freshSteps = _stepsForRoutine(fresh);
+    final targetIndex =
+        initialStepIndex != null &&
+            initialStepIndex >= 0 &&
+            initialStepIndex < freshSteps.length &&
+            (expectedStep == null ||
+                freshSteps[initialStepIndex] == expectedStep)
+        ? initialStepIndex
+        : null;
     _clearHighlightFor(routine.id);
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (context) => RoutineComposerScreen.edit(
             routine: fresh,
-            initialStepIndex: initialStepIndex,
+            initialStepIndex: targetIndex,
             onSaveComplete: (_) {
               Navigator.of(context).pop();
             },
@@ -1745,6 +1765,7 @@ class _HomeHeroStage extends ConsumerStatefulWidget {
     required this.steps,
     required this.accentColor,
     required this.onSettings,
+    required this.onEditStep,
     required this.onBegin,
     required this.onStyle,
   });
@@ -1753,6 +1774,7 @@ class _HomeHeroStage extends ConsumerStatefulWidget {
   final List<RoutineStep> steps;
   final Color accentColor;
   final VoidCallback onSettings;
+  final ValueChanged<int> onEditStep;
   final VoidCallback onBegin;
   final VoidCallback onStyle;
 
@@ -1957,9 +1979,24 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
           ),
         ),
         const SizedBox(height: PebbleSpacing.lg),
-        Text(
-          'Steps',
-          style: type.overline.copyWith(color: context.readableSecondaryText),
+        Row(
+          children: [
+            Text(
+              'Steps',
+              style: type.overline.copyWith(
+                color: context.readableSecondaryText,
+              ),
+            ),
+            if (steps.isNotEmpty) ...[
+              const SizedBox(width: PebbleSpacing.sm),
+              Text(
+                'Tap to edit',
+                style: type.caption.copyWith(
+                  color: context.readableSecondaryText,
+                ),
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: PebbleSpacing.xs),
         if (steps.isEmpty)
@@ -1970,7 +2007,12 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var i = 0; i < shownCount; i++)
-                _HomeHeroStepRow(step: steps[i], index: i + 1, isFirst: i == 0),
+                _HomeHeroStepRow(
+                  step: steps[i],
+                  index: i + 1,
+                  isFirst: i == 0,
+                  onTap: () => widget.onEditStep(i),
+                ),
             ],
           ),
         if (canExpand)
@@ -2091,17 +2133,18 @@ class _RoutineStone extends StatelessWidget {
   }
 }
 
-/// A read-only step preview. Editing is available from the routine icon above.
 class _HomeHeroStepRow extends StatelessWidget {
   const _HomeHeroStepRow({
     required this.step,
     required this.index,
     required this.isFirst,
+    required this.onTap,
   });
 
   final RoutineStep step;
   final int index;
   final bool isFirst;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -2118,47 +2161,54 @@ class _HomeHeroStepRow extends StatelessWidget {
 
     return Semantics(
       label: 'Step $index, $label',
+      hint: 'Edit step',
+      button: true,
+      onTap: onTap,
       excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(vertical: PebbleSpacing.xs),
-        decoration: BoxDecoration(
-          border: isFirst
-              ? null
-              : Border(top: BorderSide(color: foundation.borderSubtle)),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 28,
-              child: Text(
-                '$index',
-                style: PebbleType.of(context).caption.copyWith(
-                  color: numberColor,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+      child: InkWell(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(vertical: PebbleSpacing.xs),
+          decoration: BoxDecoration(
+            border: isFirst
+                ? null
+                : Border(top: BorderSide(color: foundation.borderSubtle)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '$index',
+                  style: PebbleType.of(context).caption.copyWith(
+                    color: numberColor,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: PebbleType.of(
-                  context,
-                ).body.copyWith(color: foundation.textPrimary),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: PebbleType.of(
+                    context,
+                  ).body.copyWith(color: foundation.textPrimary),
+                ),
               ),
-            ),
-            if (step.hasPhotoRequirement) ...[
-              const SizedBox(width: PebbleSpacing.xs),
-              Icon(
-                LucideIcons.camera,
-                size: 16,
-                color: context.readableSecondaryText,
-              ),
+              if (step.hasPhotoRequirement) ...[
+                const SizedBox(width: PebbleSpacing.xs),
+                Icon(
+                  LucideIcons.camera,
+                  size: 16,
+                  color: context.readableSecondaryText,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
