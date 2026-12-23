@@ -116,6 +116,41 @@ void main() {
     expect(find.textContaining('Skipped'), findsNothing);
   });
 
+  testWidgets('run details scroll past the summary at double text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final run = _run(jsonEncode(_completionData(skipped: const {3})));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          routineRunProvider(run.id).overrideWith((ref) => Stream.value(run)),
+          routineSessionProofStorageProvider.overrideWithValue(
+            _NoopProofStorage(),
+          ),
+          accountStatusPresentationProvider.overrideWithValue(_presentation),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.fromId(ThemeId.highNoon),
+          home: RoutineRunDetailScreen(run: run),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Done · 1 skipped'), findsOneWidget);
+    final skipped = find.text('Step 4 · Skipped');
+    await tester.scrollUntilVisible(skipped, 180);
+    await tester.pumpAndSettle();
+    expect(skipped.hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Share').hitTestable(), findsOneWidget);
+    expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('run detail shares the steps and times, never photos', (
     tester,
   ) async {
