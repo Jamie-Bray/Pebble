@@ -24,6 +24,8 @@ void main() {
         packageType: rc.PackageType.annual,
         productIdentifier: 'personal_premium:yearly',
         price: '\$6.99',
+        amount: 6.99,
+        pricePerMonth: '\$0.58',
       );
 
       final monthlyProduct = revenueCatPremiumProductFromPackage(monthly);
@@ -37,7 +39,10 @@ void main() {
       expect(yearlyProduct?.plan, BillingPlan.yearly);
       expect(yearlyProduct?.basePlanId, PebbleBasePlanIds.yearly);
       expect(yearlyProduct?.priceLabel, '\$6.99');
-      expect(yearlyProduct?.badgeLabel, 'Best value');
+      expect(yearlyProduct?.price, 6.99);
+      expect(yearlyProduct?.currencyCode, 'USD');
+      expect(yearlyProduct?.pricePerMonthLabel, '\$0.58');
+      expect(yearlyProduct?.badgeLabel, isNull);
     });
 
     test('falls back to Google base-plan suffixes for custom packages', () {
@@ -131,6 +136,8 @@ rc.Package _package({
   required rc.PackageType packageType,
   required String productIdentifier,
   required String price,
+  double amount = 0.99,
+  String? pricePerMonth,
 }) {
   return rc.Package(
     identifier,
@@ -139,9 +146,10 @@ rc.Package _package({
       productIdentifier,
       'Personal Premium',
       'Personal Premium',
-      0.99,
+      amount,
       price,
       'USD',
+      pricePerMonthString: pricePerMonth,
     ),
     const rc.PresentedOfferingContext('default', null, null),
   );

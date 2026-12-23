@@ -208,7 +208,88 @@ void main() {
     );
 
     expect(find.text('Continue with \$6.99/year'), findsOneWidget);
+    expect(find.text('BEST VALUE'), findsNothing);
   });
+
+  testWidgets('uses the store equivalent and updates renewal on plan change', (
+    tester,
+  ) async {
+    await _pumpPaywall(
+      tester,
+      overrides: [
+        purchaseRepositoryProvider.overrideWith(
+          (ref) => _PlanPurchaseRepository([
+            _premiumProduct(
+              plan: BillingPlan.monthly,
+              price: '¥150',
+              amount: 150,
+              currency: 'JPY',
+              offerToken: 'monthly-token',
+            ),
+            _premiumProduct(
+              plan: BillingPlan.yearly,
+              price: '¥1,200',
+              amount: 1200,
+              currency: 'JPY',
+              perMonth: '¥100',
+              offerToken: 'yearly-token',
+            ),
+          ]),
+        ),
+      ],
+    );
+
+    expect(find.text('per year, ¥100/month'), findsOneWidget);
+    expect(find.text('BEST VALUE'), findsOneWidget);
+    expect(find.text('Continue with ¥1,200/year'), findsOneWidget);
+    final monthly = find.text('Monthly');
+    await _scrollUntilVisible(tester, monthly);
+    await tester.tap(monthly);
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with ¥150/month'), findsOneWidget);
+    expect(
+      find.textContaining('Personal Premium Monthly: ¥150 per month.'),
+      findsOneWidget,
+    );
+  });
+
+  for (final annual in [
+    (amount: 12.0, currency: 'EUR', label: '12,00 €'),
+    (amount: 13.0, currency: 'EUR', label: '13,00 €'),
+    (amount: 9.0, currency: 'GBP', label: '£9.00'),
+  ]) {
+    testWidgets('no unverified saving or estimate for ${annual.label}', (
+      tester,
+    ) async {
+      await _pumpPaywall(
+        tester,
+        overrides: [
+          purchaseRepositoryProvider.overrideWith(
+            (ref) => _PlanPurchaseRepository([
+              _premiumProduct(
+                plan: BillingPlan.monthly,
+                price: '1,00 €',
+                amount: 1,
+                currency: 'EUR',
+                offerToken: 'monthly-token',
+              ),
+              _premiumProduct(
+                plan: BillingPlan.yearly,
+                price: annual.label,
+                amount: annual.amount,
+                currency: annual.currency,
+                offerToken: 'yearly-token',
+              ),
+            ]),
+          ),
+        ],
+      );
+
+      expect(find.text('BEST VALUE'), findsNothing);
+      expect(find.text('per year'), findsOneWidget);
+      expect(find.text('Continue with ${annual.label}/year'), findsOneWidget);
+    });
+  }
 
   testWidgets('premium defaults to yearly when both base plans are available', (
     tester,
@@ -223,6 +304,32 @@ void main() {
     );
 
     expect(find.text('Continue with \$6.99/year'), findsOneWidget);
+  });
+
+  testWidgets('a valid offer token cannot enable an unpriced annual plan', (
+    tester,
+  ) async {
+    await _pumpPaywall(
+      tester,
+      overrides: [
+        purchaseRepositoryProvider.overrideWith(
+          (ref) => _PlanPurchaseRepository([
+            _premiumProduct(
+              plan: BillingPlan.yearly,
+              price: ' ',
+              offerToken: 'yearly-token',
+            ),
+          ]),
+        ),
+      ],
+    );
+
+    expect(find.textContaining('Continue with'), findsNothing);
+    expect(
+      find.textContaining('The annual plan is not available'),
+      findsOneWidget,
+    );
+    expect(find.text('BEST VALUE'), findsNothing);
   });
 
   testWidgets('premium CTA disables when selected plan has no offer token', (
@@ -262,6 +369,7 @@ void main() {
     await _scrollUntilVisible(tester, find.text('Store is not ready yet.'));
 
     expect(find.text('Prices unavailable'), findsOneWidget);
+    expect(find.text('BEST VALUE'), findsNothing);
     expect(find.text('Store is not ready yet.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.textContaining('Continue with'), findsNothing);
@@ -724,6 +832,9 @@ class _PlanPurchaseRepository extends ChangeNotifier
 PremiumProduct _premiumProduct({
   required BillingPlan plan,
   required String price,
+  double? amount,
+  String? currency,
+  String? perMonth,
   String? offerToken,
 }) {
   final isYearly = plan == BillingPlan.yearly;
@@ -733,6 +844,9 @@ PremiumProduct _premiumProduct({
     plan: plan,
     title: isYearly ? 'Yearly' : 'Monthly',
     priceLabel: price,
+    price: amount,
+    currencyCode: currency,
+    pricePerMonthLabel: perMonth ?? (price == '£14.99' ? '£1.25' : null),
     detailLabel: isYearly
         ? 'per year. Best value.'
         : 'per month. Cancel anytime.',

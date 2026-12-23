@@ -96,7 +96,7 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
         _billingAvailable = false;
         _unavailableReason = _storeLoadFailedMessage;
       }
-      debugPrint('Retrying RevenueCat offerings failed: $error');
+      debugPrint('Retrying RevenueCat offerings failed: ${error.runtimeType}');
     } finally {
       _loadingProducts = false;
       notifyListeners();
@@ -137,7 +137,9 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
       await _ref
           .read(entitlementStoreProvider)
           .recordEntitlementError(_unavailableReason!);
-      debugPrint('Failed to initialise RevenueCat purchases: $error');
+      debugPrint(
+        'Failed to initialise RevenueCat purchases: ${error.runtimeType}',
+      );
       notifyListeners();
     }
   }
@@ -252,7 +254,7 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
         revenueCatAllowsSilentRestore(defaultTargetPlatform)) {
       debugPrint(
         '[PremiumEntitlement] No active RevenueCat entitlement after '
-        'logIn; attempting restore for signed-in user=$userId.',
+        'logIn. Attempting restore for signed-in user.',
       );
       try {
         final restoredInfo = await rc.Purchases.restorePurchases();
@@ -261,7 +263,6 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
         entitlement = _activeEntitlement(restoredInfo);
         debugPrint(
           '[PremiumEntitlement] Signed-in RevenueCat restore completed: '
-          'appUserId=${appUserIdAfterLogin ?? 'unknown'}, '
           'hasActiveEntitlement=${entitlement != null}.',
         );
       } on PlatformException catch (error) {
@@ -323,7 +324,7 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
     final before = await _safeRevenueCatAppUserId();
     debugPrint(
       '[PremiumEntitlement] RevenueCat logOut requested: '
-      'currentAppUserId=${before ?? 'unknown'}.',
+      'hasCurrentUser=${before != null}.',
     );
     await rc.Purchases.logOut();
     _configuredUserId = null;
@@ -332,7 +333,9 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
     } catch (error) {
       _billingAvailable = false;
       _unavailableReason = _storeLoadFailedMessage;
-      debugPrint('Failed to refresh RevenueCat after sign-out: $error');
+      debugPrint(
+        'Failed to refresh RevenueCat after sign-out: ${error.runtimeType}',
+      );
       notifyListeners();
     }
   }
@@ -347,22 +350,20 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
         final before = await _safeRevenueCatAppUserId();
         debugPrint(
           '[PremiumEntitlement] RevenueCat logIn requested: '
-          'currentAppUserId=${before ?? 'unknown'}, '
-          'supabaseUserId=$normalizedUserId.',
+          'hasCurrentUser=${before != null}.',
         );
         final result = await rc.Purchases.logIn(normalizedUserId);
         _configuredUserId = normalizedUserId;
         debugPrint(
           '[PremiumEntitlement] RevenueCat logIn completed: '
           'created=${result.created}, '
-          'originalAppUserId=${result.customerInfo.originalAppUserId}, '
           'hasActiveEntitlement=${_activeEntitlement(result.customerInfo) != null}.',
         );
       } else {
         final before = await _safeRevenueCatAppUserId();
         debugPrint(
           '[PremiumEntitlement] RevenueCat switching to anonymous user: '
-          'currentAppUserId=${before ?? 'unknown'}.',
+          'hasCurrentUser=${before != null}.',
         );
         await rc.Purchases.logOut();
         _configuredUserId = null;
@@ -387,8 +388,8 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
     final configuredAppUserId = await _safeRevenueCatAppUserId();
     debugPrint(
       '[PremiumEntitlement] RevenueCat configured: '
-      'supabaseUserId=${normalizedUserId ?? 'none'}, '
-      'appUserId=${configuredAppUserId ?? 'unknown'}.',
+      'signedIn=${normalizedUserId != null}, '
+      'hasStoreUser=${configuredAppUserId != null}.',
     );
   }
 
@@ -497,7 +498,9 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
         );
         return refreshed;
       } catch (error) {
-        debugPrint('RevenueCat entitlement mirror refresh failed: $error');
+        debugPrint(
+          'RevenueCat entitlement mirror refresh failed: ${error.runtimeType}',
+        );
         return false;
       }
     }
@@ -522,7 +525,9 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
     }
 
     if (lastError != null) {
-      debugPrint('RevenueCat entitlement mirror refresh failed: $lastError');
+      debugPrint(
+        'RevenueCat entitlement mirror refresh failed: ${lastError.runtimeType}',
+      );
     }
     await entitlementStore.recordEntitlementError(
       _backupVerificationFailedMessage,
@@ -584,9 +589,8 @@ class RevenueCatPurchaseRepository extends ChangeNotifier
   }) {
     debugPrint(
       '[PremiumEntitlementDebug] '
-      'supabase_auth_uid=${supabaseAuthUid ?? 'none'} '
-      'revenuecat_app_user_id_before_login=${appUserIdBeforeLogin ?? 'unknown'} '
-      'revenuecat_app_user_id_after_login=${appUserIdAfterLogin ?? 'unknown'} '
+      'signed_in=${supabaseAuthUid != null} '
+      'store_user_changed=${appUserIdBeforeLogin != appUserIdAfterLogin} '
       'revenuecat_entitlement_active_local=$localEntitlementActive '
       'server_reconciliation_called=$serverReconciliationCalled '
       'server_reconciliation_status=$serverReconciliationStatus',
@@ -677,10 +681,10 @@ PremiumProduct? revenueCatPremiumProductFromPackage(rc.Package package) {
     plan: plan,
     title: isYearly ? 'Yearly' : 'Monthly',
     priceLabel: product.priceString,
-    detailLabel: isYearly
-        ? 'per year. Best value.'
-        : 'per month. Cancel anytime.',
-    badgeLabel: isYearly ? 'Best value' : null,
+    price: product.price,
+    currencyCode: product.currencyCode,
+    pricePerMonthLabel: product.pricePerMonthString,
+    detailLabel: isYearly ? 'per year' : 'per month. Cancel anytime.',
     offerToken: package.identifier,
     isPurchasable: true,
   );
