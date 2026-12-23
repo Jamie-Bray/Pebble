@@ -267,12 +267,9 @@ class SubscriptionAccountController
       return false;
     }
 
-    debugPrint(
-      '[PremiumEntitlement] Server verification refresh started '
-      'for user=${user.id}.',
-    );
+    debugPrint('[PremiumEntitlement] Server verification refresh started.');
     if (requestServerReconciliation) {
-      await _requestRevenueCatServerReconciliation(client, user.id);
+      await _requestRevenueCatServerReconciliation(client);
     }
     return _readServerVerifiedEntitlement(client, user.id);
   }
@@ -306,10 +303,7 @@ class SubscriptionAccountController
       final stillCurrent = periodEndsAt == null || periodEndsAt.isAfter(now);
       if (tier != UserTier.personalFree && hasActiveStatus && stillCurrent) {
         await applyServerVerifiedEntitlement(tier, periodEndsAt: periodEndsAt);
-        debugPrint(
-          '[PremiumEntitlement] Server verification succeeded '
-          'for user=$userId.',
-        );
+        debugPrint('[PremiumEntitlement] Server verification succeeded.');
         return true;
       }
       if (status == 'expired' && expiredRow == null) {
@@ -349,21 +343,19 @@ class SubscriptionAccountController
       await _persistEntitlementMetadata(next);
       debugPrint(
         '[PremiumEntitlement] Server verification returned expired '
-        'entitlement for user=$userId.',
+        'entitlement.',
       );
       return true;
     }
 
     debugPrint(
-      '[PremiumEntitlement] Server verification found no entitlement rows '
-      'for user=$userId.',
+      '[PremiumEntitlement] Server verification found no entitlement rows.',
     );
     return false;
   }
 
   Future<void> _requestRevenueCatServerReconciliation(
     SupabaseClient client,
-    String userId,
   ) async {
     final accessToken = client.auth.currentSession?.accessToken;
     if (accessToken == null || accessToken.isEmpty) {
@@ -372,8 +364,7 @@ class SubscriptionAccountController
       );
     }
     debugPrint(
-      '[PremiumEntitlement] Requesting RevenueCat server reconciliation '
-      'for user=$userId.',
+      '[PremiumEntitlement] Requesting RevenueCat server reconciliation.',
     );
     try {
       final response = await client.functions.invoke(
@@ -382,46 +373,20 @@ class SubscriptionAccountController
       );
       debugPrint(
         '[PremiumEntitlement] RevenueCat server reconciliation completed: '
-        'status=${response.status}, data=${response.data}.',
-      );
-      debugPrint(
-        '[PremiumEntitlementDebug] server_reconciliation_called=true '
-        'server_reconciliation_status=${response.status} '
-        'supabase_auth_uid=$userId',
+        'status=${response.status}.',
       );
     } catch (error) {
-      final status = _functionErrorStatus(error);
-      final details = _functionErrorDetails(error);
+      final status = error is FunctionException ? error.status : null;
       debugPrint(
         '[PremiumEntitlement] RevenueCat server reconciliation failed: '
-        'status=${status ?? 'unknown'}, details=${details ?? 'none'}, '
-        'error=$error',
-      );
-      debugPrint(
-        '[PremiumEntitlementDebug] server_reconciliation_called=true '
-        'server_reconciliation_status=${status ?? 'failed'} '
-        'supabase_auth_uid=$userId',
+        'status=${status ?? 'unknown'}, type=${error.runtimeType}',
       );
       rethrow;
     }
   }
 
-  String? _functionErrorStatus(Object error) {
-    final match = RegExp(
-      r'FunctionException\(status: ([0-9]+)',
-    ).firstMatch(error.toString());
-    return match?.group(1);
-  }
-
-  Object? _functionErrorDetails(Object error) {
-    if (error is FunctionException) {
-      return error.details;
-    }
-    return null;
-  }
-
   Future<void> recordEntitlementCheckError(String message) async {
-    debugPrint('[PremiumEntitlement] Entitlement check error: $message');
+    debugPrint('[PremiumEntitlement] Entitlement check failed.');
     final next = state.copyWith(
       entitlementStatus: state.entitlementTier == UserTier.personalFree
           ? EntitlementStatus.unknown
@@ -458,10 +423,7 @@ class SubscriptionAccountController
     if (previousUserId != null &&
         previousUserId.isNotEmpty &&
         previousUserId != userId) {
-      debugPrint(
-        '[PremiumEntitlement] Different account signed in: '
-        'previous=$previousUserId, next=$userId.',
-      );
+      debugPrint('[PremiumEntitlement] Different account signed in.');
     }
     final next = state.copyWith(
       clearPendingTier: true,

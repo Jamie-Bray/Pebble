@@ -3,6 +3,64 @@
 Target: `pebble-production` (`yncgjqbjjzbinqkpukug`). The website and Anthropic secret were updated on 5 October 2026; see the live preparation record below. Database migrations and Edge Functions were not deployed during that preparation.
 The live `verify_jwt` settings below were read with `list_edge_functions` on 3 Oct 2026, and `supabase/config.toml` now lists every function explicitly to match them.
 
+## 23 December 2026 launch steps
+
+Jamie approved steps 2 and 3 on 23 December. Both are complete. Step 1 is
+still outstanding and requires a fresh provider credential.
+
+### Live record, 23 December 2026 (UTC)
+
+- Before deployment the production function matched 027. The CLI reported
+  the AI tables present, the three maintenance jobs active and the project
+  healthy. Existing migration history ends with numeric 024 and timestamped
+  026/027. The earlier 025 was applied as SQL. Do not replay these migrations.
+- **Step 2 complete.** Applied only `028_launch_policy_dates.sql` to
+  `yncgjqbjjzbinqkpukug` via the linked Supabase CLI. The transaction checked
+  the prior definition and privileges, replaced the function, registered
+  version 028 as `launch_policy_dates` and checked permissions again.
+  A separate read confirmed the exact 028 definition, security definer,
+  public search path and unchanged postgres-only execute grant. No customer
+  records were read or changed. In isolated PostgreSQL, 25 consent cases
+  passed against 027 and 028. Real-device restore checks are still pending.
+- **Step 3 complete.** Published only `privacy.html` and `terms.html` to
+  Cloudflare Worker `pebbleroutines-site`, version
+  `e65b3cb4-ef29-4a45-bc2d-a2c18b01440e`. Prior version
+  `d50f6f0b-d974-4cec-9ccb-73d0bfce694f` remains the rollback point.
+  The other 24 assets matched. After cache propagation the canonical pages
+  returned HTTP 200 and matched the 23 December files, including AI routine
+  building. Store submissions, secret changes and app releases were excluded.
+
+### Scope and recovery
+
+1. **Replace the Anthropic key.** The 5 October incident is recorded below.
+   The production secret still shows a 5 October update. Confirm revocation
+   with the provider, check for unexpected use and supply a new key through
+   the secret manager. Never put a key in chat, shell arguments, logs or Git.
+   Verify the secret update time and use an authorised test install for a
+   harmless draft. The public enabled flag alone does not test the key.
+   If necessary pause the builder until a working replacement is installed.
+   Never restore a key that might have been exposed.
+2. **Apply only [028](migrations/028_launch_policy_dates.sql)** before the
+   December client is distributed. First check that the production function
+   and its grants match 027. Stop on drift. Apply the single migration via
+   the normal migration workflow, record the applied version, and check the
+   grants are unchanged. It accepts the December policy pair in addition to
+   the October combinations, without rewriting anyone's consent. Check that
+   revoked, disabled and mismatched records fail and both client versions
+   can back up with valid consent. Use test accounts only.
+3. **Publish the reviewed website** to the existing Cloudflare Worker
+   `pebbleroutines-site`. Confirm the current deployment before publishing.
+   Keep bindings, routes, shared links and confirmation pages intact. Verify
+   both public policy dates and the builder and step-note disclosures. Then
+   update the store declarations. Do not release the new client before these
+   checks pass. Verify a returning customer sees the updated choice.
+
+If publication fails, hold the build and revert the website to its recorded
+previous version. The additive database change can remain. Reapply the 027
+function only if no December consent has been recorded and no December build
+is in use. Otherwise that rollback would block backups. Record live results
+here with timestamps, versions and verification, without user data or secrets.
+
 ## What changed
 
 | Function | Live now | Change on this branch | Deploy? |

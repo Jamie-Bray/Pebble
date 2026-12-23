@@ -36,28 +36,28 @@ void main() {
   test('the database step for the consent gate matches the app', () {
     // Check the executable migration, not just the proposed deployment prose.
     final step = File(
-      'supabase/migrations/027_privacy_policy_2026_10_09.sql',
+      'supabase/migrations/028_launch_policy_dates.sql',
     ).readAsStringSync();
 
     expect(step, contains("'$cloudBackupConsentTextHash'"));
+    expect(
+      step,
+      contains(
+        "c.privacy_version = '$cloudBackupConsentPrivacyVersion' and "
+        "c.terms_version = '$cloudBackupConsentTermsVersion'",
+      ),
+    );
     // The gate also accepts the previous dates, so older builds keep working.
     expect(
       step,
       contains(
-        "c.privacy_version in ('2026-10-05', '2026-10-08', "
-        "'$cloudBackupConsentPrivacyVersion')",
+        "c.privacy_version in ('2026-10-05', '2026-10-08', '2026-10-09')",
       ),
     );
-    expect(
-      step,
-      contains(
-        "c.terms_version in ('2026-10-05', "
-        "'$cloudBackupConsentTermsVersion')",
-      ),
-    );
+    expect(step, contains("c.terms_version in ('2026-10-05', '2026-10-08')"));
   });
 
-  test('recorded policy versions are the dates on the published pages', () {
+  test('recorded policy versions match the pages in the release', () {
     expect(cloudBackupConsentPrivacyVersion, _lastUpdated('web/privacy.html'));
     expect(cloudBackupConsentTermsVersion, _lastUpdated('web/terms.html'));
   });
@@ -67,6 +67,13 @@ void main() {
     expect(_record(consentTextHash: _previousHash).isCurrentAccepted, isFalse);
     expect(_record(privacyVersion: '2026-05-04').isCurrentAccepted, isFalse);
     expect(_record(termsVersion: '2026-05-04').isCurrentAccepted, isFalse);
+    expect(
+      _record(
+        privacyVersion: '2026-10-09',
+        termsVersion: '2026-10-08',
+      ).isCurrentAccepted,
+      isFalse,
+    );
   });
 
   test('someone who accepted the previous text is asked again', () async {

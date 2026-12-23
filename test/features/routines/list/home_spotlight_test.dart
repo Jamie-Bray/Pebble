@@ -1046,7 +1046,8 @@ void _checkedTests() {
   testWidgets('Checked names skipped steps', (tester) async {
     await _pumpHome(
       tester,
-      surfaceSize: const Size(390, 844),
+      surfaceSize: const Size(360, 800),
+      textScale: 2,
       clock: () => DateTime(2026, 10, 3, 9),
       routines: [
         _routine(
@@ -1064,6 +1065,11 @@ void _checkedTests() {
     );
 
     expect(find.textContaining('Checked 3 of 4 · 1 skipped'), findsOneWidget);
+    final status = tester.widget<Text>(
+      find.byKey(const ValueKey('home_hero_status_text')),
+    );
+    expect(status.data, endsWith('8:04\u00a0AM'));
+    expect(status.maxLines, isNull);
     expect(find.text('Step 0'), findsOneWidget);
   });
 
@@ -1149,7 +1155,28 @@ void _checkedTests() {
       nextReminder: DateTime(2026, 10, 6, 8, 15),
     );
 
-    expect(find.text('2 steps · 1 photo · Reminder 8:15 AM'), findsOneWidget);
+    expect(
+      find.text('2 steps · 1 photo · Reminder 8:15\u00a0AM'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Home pluralises photo requirements', (tester) async {
+    await _pumpHome(
+      tester,
+      routines: [
+        _routine(
+          id: 1,
+          title: 'Leaving the house',
+          steps: const [
+            RoutineStep.check(label: 'Oven', requiresPhoto: true),
+            RoutineStep.check(label: 'Door', requiresPhoto: true),
+          ],
+        ),
+      ],
+    );
+
+    expect(find.text('2 steps · 2 photos'), findsOneWidget);
   });
 
   test('backup shows as a dot on the avatar, none when off', () {
@@ -1235,6 +1262,14 @@ List<Override> _homeOverrides({
     routineListProvider.overrideWith((ref) => Stream.value(routines)),
     routineRepositoryProvider.overrideWithValue(repository),
     storedRoutineRunsProvider.overrideWith((ref) => Stream.value(runs)),
+    // History filtering must use the same fixed date as the Home screen.
+    if (clock != null)
+      routineHistoryVmProvider.overrideWith((ref) {
+        final window = ref.watch(accountHistoryRetentionProvider);
+        return ref
+            .watch(storedRoutineRunsProvider)
+            .whenData((runs) => visibleHistoryRuns(runs, window, now: clock()));
+      }),
     if (historyWindow != null)
       accountHistoryRetentionProvider.overrideWithValue(historyWindow),
     activeRoutineSessionsProvider.overrideWith(

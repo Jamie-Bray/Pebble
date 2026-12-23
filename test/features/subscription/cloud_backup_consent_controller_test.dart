@@ -13,6 +13,27 @@ void main() {
   );
 
   test(
+    'pending backup retries only apply to the choices actually shown',
+    () async {
+      const key = 'pebble.cloud_backup_consent_pending.$userId';
+      SharedPreferences.setMockInitialValues({key: true});
+      final prefs = await SharedPreferences.getInstance();
+      final store = _FailingConsentStore(prefs);
+      expect(store.isEnablePending(userId), isFalse);
+
+      await store.markEnablePending(userId);
+      expect(store.isEnablePending(userId), isTrue);
+      expect(store.isEnablePending('another-account'), isFalse);
+      final current = prefs.getString(key)!;
+      for (final part in [0, 1, 2]) {
+        final stale = current.split(':')..[part] = 'outdated';
+        await prefs.setString(key, stale.join(':'));
+        expect(store.isEnablePending(userId), isFalse);
+      }
+    },
+  );
+
+  test(
     'failed enable leaves an automatic retry pending and stops loading',
     () async {
       SharedPreferences.setMockInitialValues({});

@@ -12,7 +12,7 @@ List<T> parseRemoteRows<T>(
     try {
       parsed.add(parse(Map<String, dynamic>.from(row)));
     } catch (error) {
-      debugPrint('Skipped malformed $table row ${row['id']}: $error');
+      debugPrint('Skipped malformed $table row (${error.runtimeType})');
     }
   }
   return parsed;

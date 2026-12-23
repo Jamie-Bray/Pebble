@@ -1,7 +1,15 @@
 # Google Play Data Safety Answers
 
-Updated 9 October 2026 for the AI routine builder and step notes in completion
-emails. Re-check these answers against the release AAB before submitting.
+Disclosure review: 23 December 2026. Check these draft answers against the
+signed Android App Bundle before submission.
+
+**Launch scope.** The AI routine builder checks its availability and allowance
+using a random installation ID during onboarding and on Home. That check can
+run even if the person never builds a routine with AI. Only a build request
+sends the text to Anthropic. The launch app disables AI photo descriptions
+(`aiPhotoFeatureVisible` is false). The photo description details below
+apply only to builds that enable that feature. Photos still need review for
+optional cloud backup.
 
 Play Console > Policy > App content > Data safety. Answers are listed in the
 order the form asks them. Each answer says where in the code it comes from, so
@@ -23,8 +31,8 @@ Ground rules used:
   even if it only happens after sign-in or Premium (`LEGAL_PUBLICATION_CHECKS.md`).
 - Production builds include Sentry when `PEBBLE_PROD_SENTRY_DSN` is set
   (`build_production_aab.ps1`). The answers assume crash reporting is **on**.
-  If you ship a build without it, you may remove the "App info and
-  performance" entries, but leaving them in is harmless.
+  If you ship a build without it, verify the "App info and performance"
+  entries against the SDKs that are actually active.
 
 > Crash logs are not linked to the user: `debugPrint` lines can contain the
 > account ID, so `lib/core/monitoring/crash_reporting.dart` sets
@@ -87,7 +95,7 @@ compliance, Personalisation, Account management.
 
 | Type | Collected | Notes |
 | --- | --- | --- |
-| Health info | No | Pebble does not ask for health information and uses no health APIs. A user may type health-related text into a routine (for example "Take medication"). That free text is declared under "Other user-generated content". Do not declare Health info unless you add a health feature. **Owner decision needed before AI photo descriptions are switched on:** a photo of medication sent to be described, and the sentence that comes back, may count as health info. The cautious answer is then **Yes, Optional, App functionality** (see docs/research/AI_PRIVACY_LEGAL_BRIEFING.md on branch esearch/ai-photo-description, section 4, and question 12 for a solicitor). |
+| Health info | Review before submission | Pebble does not request health records or use health APIs. People can include sensitive details in free text, including AI routine prompts. Verify the classification against the release build and the store questionnaire. Revisit this if AI photo descriptions are enabled, since a photo or its description may identify medication. |
 | Fitness info | No | |
 
 ### Messages
@@ -182,10 +190,10 @@ You can request that data be deleted.
 | Analytics SDK added (Firebase, PostHog and so on) | App interactions, Device IDs, and probably Shared |
 | Push notifications through FCM or APNs tokens | Device or other IDs purposes |
 | Location reminders | Approximate or precise location |
-| Sentry removed from the build | Crash logs and Diagnostics can be removed. Device IDs stay (RevenueCat) |
+| Sentry removed from the build | Recheck crash logs and diagnostics. Device IDs stay for RevenueCat and the AI routine builder. |
 | Google sign-in changed to drop profile scope (and Supabase no longer stores the name) | Name: No |
 | Health or medication-management features | Health info, plus Play's Health apps declaration |
-| AI photo descriptions switched on for users (`AI_PHOTO_ENABLED`) | Confirm the Photos and Other user-generated content rows above, decide the Health info answer, and check Play's AI-generated content policy (a description of the user's own photo is probably out of scope) |
+| AI photo descriptions enabled in the app and on the server | Recheck Photos, Other user-generated content and Health info. Review the applicable AI content policy for each AI feature. |
 | AI provider, model region or retention changes | Photos row, `web/privacy.html`, and a new consent version (`lib/features/ai_photo/ai_photo_constants.dart`) |
 
 Keep `LEGAL_PROCESSOR_MAP.md`, `web/privacy.html`, `APP_PRIVACY_LABELS.md`

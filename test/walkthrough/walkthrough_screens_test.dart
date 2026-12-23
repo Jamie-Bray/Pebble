@@ -294,7 +294,9 @@ class _FakePurchases extends ChangeNotifier implements PurchaseRepository {
             basePlanId: PebbleBasePlanIds.monthly,
             plan: BillingPlan.monthly,
             title: 'Monthly',
-            priceLabel: '£3.99',
+            priceLabel: '£1.79',
+            price: 1.79,
+            currencyCode: 'GBP',
             detailLabel: 'per month. Cancel anytime.',
             offerToken: r'$rc_monthly',
             isPurchasable: true,
@@ -304,9 +306,11 @@ class _FakePurchases extends ChangeNotifier implements PurchaseRepository {
             basePlanId: PebbleBasePlanIds.yearly,
             plan: BillingPlan.yearly,
             title: 'Yearly',
-            priceLabel: '£29.99',
-            detailLabel: 'per year. Best value.',
-            badgeLabel: 'Best value',
+            priceLabel: '£14.99',
+            price: 14.99,
+            currencyCode: 'GBP',
+            pricePerMonthLabel: '£1.25',
+            detailLabel: 'per year',
             offerToken: r'$rc_annual',
             isPurchasable: true,
           ),
@@ -956,6 +960,12 @@ void _capture(
       !_enabled ||
       (_only != null && _only!.isNotEmpty && !name.contains(_only!));
   testWidgets(name, skip: skip, (tester) async {
+    // Only the simulated AI photo scenarios need the pre-launch UI.
+    if (ai || aiOnForHero) {
+      final previousVisibility = aiPhotoFeatureVisible;
+      addTearDown(() => aiPhotoFeatureVisible = previousVisibility);
+      aiPhotoFeatureVisible = true;
+    }
     WidgetsApp.debugAllowBannerOverride = false;
     // flutter_test draws BoxShadow/elevation as hard shapes by default.
     debugDisableShadows = false;

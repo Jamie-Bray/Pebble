@@ -1,0 +1,2 @@
+# Keep shell scripts runnable on Git for Windows checkouts too.
+tool/*.sh text eol=lf

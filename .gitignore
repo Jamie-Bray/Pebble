@@ -41,6 +41,16 @@ migrate_working_dir/
 **/.env.*
 *.jks
 *.keystore
+*.p8
+*.p12
+*.mobileprovision
+*service-account*.json
+*service_account*.json
+*firebase-adminsdk*.json
+AuthKey_*.pem
+**/.dev.vars
+**/.dev.vars.*
+**/.wrangler/
 
 # Symbolication related
 app.*.symbols

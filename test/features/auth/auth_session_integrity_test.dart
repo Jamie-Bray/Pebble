@@ -28,6 +28,78 @@ const _accountA = AuthIdentity(
 );
 
 void main() {
+  for (final scenario in ['missing', 'outdated', 'withdrawn']) {
+    test('Premium sign-in leaves $scenario backup consent off', () async {
+      final container = await _container(
+        _FakeAuthRepository(),
+        account: _premiumAccount(
+          userId: _accountA.userId,
+          status: BootstrapStatus.idle,
+        ),
+        extraOverrides: [
+          cloudBackupConsentStoreProvider.overrideWith(
+            (ref) => _ConsentStore(
+              ref.read(sharedPreferencesProvider),
+              scenario == 'missing'
+                  ? null
+                  : _consent(
+                      withdrawn: scenario == 'withdrawn',
+                      outdated: scenario == 'outdated',
+                    ),
+            ),
+          ),
+        ],
+      );
+      final controller = container.read(authControllerProvider.notifier);
+      await pumpEventQueue();
+      await controller.signInWithGoogle();
+
+      final store =
+          container.read(cloudBackupConsentStoreProvider) as _ConsentStore;
+      expect(container.read(authSessionProvider).isSignedIn, isTrue);
+      expect(store.fetches, greaterThan(0));
+      expect(store.grants, 0);
+      expect(store.isEnablePending(_accountA.userId), isFalse);
+      expect(
+        container.read(subscriptionAccountControllerProvider).bootstrapStatus,
+        BootstrapStatus.idle,
+      );
+    });
+  }
+
+  for (final paused in [true, false]) {
+    test(
+      'queued enable respects remote pause on restore (paused: $paused)',
+      () async {
+        final container = await _container(
+          _FakeAuthRepository(stored: _accountA),
+          account: _premiumAccount(
+            userId: _accountA.userId,
+            status: BootstrapStatus.idle,
+          ),
+          extraOverrides: [
+            cloudBackupConsentStoreProvider.overrideWith(
+              (ref) => _ConsentStore(
+                ref.read(sharedPreferencesProvider),
+                paused ? _consent(withdrawn: true) : null,
+              ),
+            ),
+          ],
+        );
+        final store =
+            container.read(cloudBackupConsentStoreProvider) as _ConsentStore;
+        await store.markEnablePending(_accountA.userId);
+        container.read(authControllerProvider);
+        await pumpEventQueue();
+
+        expect(container.read(authSessionProvider).isSignedIn, isTrue);
+        expect(store.fetches, greaterThan(0));
+        expect(store.grants, paused ? 0 : 1);
+        expect(store.isEnablePending(_accountA.userId), isFalse);
+      },
+    );
+  }
+
   test('starting offline keeps a stored session signed in', () async {
     final container = await _container(
       _FakeAuthRepository(
@@ -228,6 +300,47 @@ class _ThrowingRestoreCoordinator implements CloudRestoreCoordinator {
   }
 }
 
+CloudBackupConsentRecord _consent({
+  bool withdrawn = false,
+  bool outdated = false,
+}) {
+  return CloudBackupConsentRecord(
+    userId: _accountA.userId,
+    feature: cloudBackupConsentFeature,
+    featureEnabled: !withdrawn,
+    appVersion: cloudBackupConsentUnknownAppVersion,
+    privacyVersion: outdated ? '2026-10-09' : cloudBackupConsentPrivacyVersion,
+    termsVersion: cloudBackupConsentTermsVersion,
+    consentTextHash: cloudBackupConsentTextHash,
+    consentedAt: DateTime.utc(2026, 7, 1),
+    withdrawnAt: withdrawn ? DateTime.utc(2026, 7, 2) : null,
+  );
+}
+
+class _ConsentStore extends CloudBackupConsentStore {
+  _ConsentStore(SharedPreferences prefs, this.record)
+    : super(prefs: prefs, client: null);
+
+  final CloudBackupConsentRecord? record;
+  int fetches = 0;
+  int grants = 0;
+
+  @override
+  bool get isRemoteAvailable => true;
+
+  @override
+  Future<CloudBackupConsentRecord?> fetchRecord(String userId) async {
+    fetches++;
+    return record;
+  }
+
+  @override
+  Future<CloudBackupConsentRecord> acceptFor(String userId) async {
+    grants++;
+    return _consent();
+  }
+}
+
 class _FakeAuthRepository implements AuthRepository {
   _FakeAuthRepository({this.stored, this.profileError});
 
@@ -239,6 +352,9 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AuthIdentity?> currentIdentity() async => stored;
+
+  @override
+  Future<AuthIdentity> signInWithGoogle() async => _accountA;
 
   @override
   Future<void> upsertProfile({required AuthIdentity identity}) async {

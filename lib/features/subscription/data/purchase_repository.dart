@@ -27,6 +27,9 @@ class PremiumProduct {
     required this.priceLabel,
     required this.detailLabel,
     required this.isPurchasable,
+    this.price,
+    this.currencyCode,
+    this.pricePerMonthLabel,
     this.offerToken,
     this.badgeLabel,
   });
@@ -36,6 +39,9 @@ class PremiumProduct {
   final BillingPlan plan;
   final String title;
   final String priceLabel;
+  final double? price;
+  final String? currencyCode;
+  final String? pricePerMonthLabel;
   final String detailLabel;
   final String? offerToken;
   final String? badgeLabel;

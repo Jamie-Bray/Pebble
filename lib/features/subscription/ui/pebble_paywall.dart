@@ -206,7 +206,7 @@ class _PebblePaywallState extends ConsumerState<PebblePaywall> {
     try {
       await ref.read(purchaseRepositoryProvider).retryLoadProducts();
     } catch (error) {
-      debugPrint('Paywall store retry failed: $error');
+      debugPrint('Paywall store retry failed: ${error.runtimeType}');
     } finally {
       if (mounted) setState(() => _retryingStore = false);
     }
@@ -502,9 +502,7 @@ class _PebblePaywallState extends ConsumerState<PebblePaywall> {
             ref.watch(premiumPaywallPlanProvider).billingPlan,
           );
           final selectedProduct = _selectedProduct(products, selectedPlan);
-          final selectedPlanPurchasable =
-              selectedProduct.isPurchasable &&
-              selectedProduct.hasValidOfferToken;
+          final selectedPlanPurchasable = _canBuy(selectedProduct);
           final purchasesEnabled =
               storeState == PaywallStoreState.ready && selectedPlanPurchasable;
           final String? storeNotice = switch (storeState) {
@@ -1778,6 +1776,9 @@ class _PlanToggle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sorted = _sortedProducts(products);
+    final monthly = sorted
+        .where((product) => product.plan == BillingPlan.monthly)
+        .firstOrNull;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1788,6 +1789,9 @@ class _PlanToggle extends ConsumerWidget {
                 product: product,
                 storeState: storeState,
                 selected: product.plan == selectedPlan,
+                bestValue:
+                    storeState == PaywallStoreState.ready &&
+                    _annualSavesMoney(product, monthly),
                 onTap: () {
                   ref.read(premiumPaywallPlanProvider.notifier).state =
                       _planTypeForBillingPlan(product.plan);
@@ -1807,12 +1811,14 @@ class _PlanOption extends StatelessWidget {
     required this.product,
     required this.storeState,
     required this.selected,
+    required this.bestValue,
     required this.onTap,
   });
 
   final PremiumProduct product;
   final PaywallStoreState storeState;
   final bool selected;
+  final bool bestValue;
   final VoidCallback onTap;
 
   @override
@@ -1821,7 +1827,7 @@ class _PlanOption extends StatelessWidget {
     final accent = _premiumGlow(context);
     final isAnnual = product.plan == BillingPlan.yearly;
     final largeText = _isLargeText(context);
-    final badge = isAnnual
+    final badge = bestValue
         ? _PlanBadge(product.badgeLabel ?? 'Best value')
         : null;
     final hasPrice = _hasPrice(product);
@@ -2199,19 +2205,12 @@ BillingPlan _effectiveSelectedPlan(
   BillingPlan selectedPlan,
 ) {
   final hasSelectedPlan = products.any(
-    (product) =>
-        product.plan == selectedPlan &&
-        product.isPurchasable &&
-        product.hasValidOfferToken,
+    (product) => product.plan == selectedPlan && _canBuy(product),
   );
   if (hasSelectedPlan) {
     return selectedPlan;
   }
-  final purchasableProducts = _sortedProducts(
-    products
-        .where((product) => product.isPurchasable && product.hasValidOfferToken)
-        .toList(),
-  );
+  final purchasableProducts = _sortedProducts(products.where(_canBuy).toList());
   if (purchasableProducts.isNotEmpty) {
     return purchasableProducts.first.plan;
   }
@@ -2234,6 +2233,9 @@ PlanType _planTypeForBillingPlan(BillingPlan plan) {
 bool _hasPrice(PremiumProduct product) =>
     product.isPurchasable && product.priceLabel.trim().isNotEmpty;
 
+bool _canBuy(PremiumProduct product) =>
+    _hasPrice(product) && product.hasValidOfferToken;
+
 String _ctaLabel(PremiumProduct product) {
   if (!_hasPrice(product)) {
     return 'Price unavailable';
@@ -2243,57 +2245,34 @@ String _ctaLabel(PremiumProduct product) {
 }
 
 String _annualPerLine(PremiumProduct product) {
-  final monthly = _yearlyPerMonthLabel(product);
-  return monthly == null ? 'per year' : 'per year, $monthly';
+  // Only the store knows how to format a monthly equivalent in this currency.
+  final monthly = product.pricePerMonthLabel?.trim();
+  if (monthly == null || monthly.isEmpty) return 'per year';
+  return 'per year, $monthly/month';
 }
 
-String? _yearlyPerMonthLabel(PremiumProduct product) {
-  if (!product.isPurchasable) {
-    return null;
+bool _annualSavesMoney(PremiumProduct annual, PremiumProduct? monthly) {
+  if (annual.plan != BillingPlan.yearly ||
+      monthly == null ||
+      !_canBuy(annual) ||
+      !_canBuy(monthly) ||
+      (annual.currencyCode?.trim().isEmpty ?? true) ||
+      annual.currencyCode != monthly.currencyCode) {
+    return false;
   }
-  final parsed = _parsePrice(product.priceLabel);
-  if (parsed == null) {
-    return null;
+  final year = annual.price;
+  final month = monthly.price;
+  if (year == null ||
+      !year.isFinite ||
+      year <= 0 ||
+      month == null ||
+      !month.isFinite ||
+      month <= 0) {
+    return false;
   }
-  final monthly = parsed.value / 12;
-  if (parsed.suffix == 'p') {
-    return '${monthly.round()}p/month';
-  }
-  return '${parsed.prefix}${monthly.toStringAsFixed(2)}${parsed.suffix}/month';
-}
-
-_ParsedPrice? _parsePrice(String label) {
-  final trimmed = label.trim();
-  if (trimmed.isEmpty) {
-    return null;
-  }
-  final numeric = RegExp(r'([0-9]+(?:[.,][0-9]+)?)').firstMatch(trimmed);
-  if (numeric == null) {
-    return null;
-  }
-  final value = double.tryParse(numeric.group(1)!.replaceAll(',', '.'));
-  if (value == null) {
-    return null;
-  }
-  final prefix = trimmed.substring(0, numeric.start);
-  final suffix = trimmed.substring(numeric.end).trim();
-  return _ParsedPrice(
-    value: suffix == 'p' ? value / 100 : value,
-    prefix: suffix == 'p' ? '' : prefix,
-    suffix: suffix,
-  );
-}
-
-class _ParsedPrice {
-  const _ParsedPrice({
-    required this.value,
-    required this.prefix,
-    required this.suffix,
-  });
-
-  final double value;
-  final String prefix;
-  final String suffix;
+  // Compare in millionths so floating point noise cannot invent a saving.
+  const micros = 1000000;
+  return (year * micros).round() < (month * micros).round() * 12;
 }
 
 String _planUnavailableMessage(BillingPlan plan, PremiumPaywallCopy copy) {

@@ -481,7 +481,7 @@ class CloudRestoreCoordinator {
         await merge();
       });
     } catch (error) {
-      debugPrint('Restore skipped remote $kind $id: $error');
+      debugPrint('Restore skipped remote $kind (${error.runtimeType})');
     }
   }
 
