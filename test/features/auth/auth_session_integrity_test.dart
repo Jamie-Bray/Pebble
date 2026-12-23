@@ -120,6 +120,36 @@ void main() {
     );
   });
 
+  for (final cleared in [true, false]) {
+    test(
+      'offline sign-out follows the local session (cleared: $cleared)',
+      () async {
+        final container = await _container(
+          _OfflineSignOutRepository(clearLocalSession: cleared),
+        );
+        final controller = container.read(authControllerProvider.notifier);
+        await pumpEventQueue();
+        expect(container.read(authSessionProvider).isSignedIn, isTrue);
+
+        if (cleared) {
+          await controller.signOut();
+        } else {
+          await expectLater(
+            controller.signOut(),
+            throwsA(isA<SocketException>()),
+          );
+        }
+        final expectedId = cleared ? null : _accountA.userId;
+        expect(container.read(authSessionProvider).isSignedIn, !cleared);
+        expect(container.read(authSessionProvider).userId, expectedId);
+        expect(
+          container.read(subscriptionAccountControllerProvider).userId,
+          expectedId,
+        );
+      },
+    );
+  }
+
   test('sign-out does not hand backup times to the next account', () async {
     final container = await _container(
       _FakeAuthRepository(stored: _accountA),
@@ -367,6 +397,22 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _OfflineSignOutRepository extends _FakeAuthRepository {
+  _OfflineSignOutRepository({required this.clearLocalSession});
+
+  final bool clearLocalSession;
+  AuthIdentity? _current = _accountA;
+
+  @override
+  Future<AuthIdentity?> currentIdentity() async => _current;
+
+  @override
+  Future<void> signOut() async {
+    if (clearLocalSession) _current = null;
+    throw const SocketException('offline');
+  }
 }
 
 class _FakePurchaseRepository extends ChangeNotifier

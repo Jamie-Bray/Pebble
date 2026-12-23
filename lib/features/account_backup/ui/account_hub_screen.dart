@@ -9,11 +9,11 @@ import 'package:pebble_routines/core/config/app_runtime_config.dart';
 import 'package:pebble_routines/core/ui/zen_notifications.dart';
 import 'package:pebble_routines/core/ui/pebble_navigation.dart';
 import 'package:pebble_routines/features/sync/backup_status.dart';
-import 'package:pebble_routines/features/sync/sync_outbox_repository.dart';
 import 'package:pebble_routines/features/account_backup/providers/account_profile_presentation_provider.dart';
 import 'package:pebble_routines/features/auth/providers/auth_state_provider.dart';
 import 'package:pebble_routines/features/subscription/data/purchase_repository.dart';
 import 'package:pebble_routines/features/subscription/domain/subscription_lifecycle.dart';
+import 'package:pebble_routines/features/subscription/providers/cloud_backup_consent_provider.dart';
 import 'package:pebble_routines/features/subscription/providers/subscription_provider.dart';
 import 'package:pebble_routines/features/subscription/providers/premium_lapse_provider.dart';
 import 'package:pebble_routines/features/subscription/ui/pebble_paywall.dart';
@@ -29,6 +29,7 @@ class AccountHubScreen extends ConsumerStatefulWidget {
 class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
   bool _restoreInFlight = false;
   bool _deleteInFlight = false;
+  bool _signOutInFlight = false;
 
   void _exitVault() {
     if (!mounted) {
@@ -71,6 +72,7 @@ class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
       final result = await ref
           .read(purchaseRepositoryProvider)
           .restorePurchases();
+      if (!mounted) return;
       // Restore succeeded from here on: a backup hiccup below must not
       // contradict it with a "Could not restore" error on top.
       var backupRefreshFailed = false;
@@ -167,20 +169,28 @@ class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
     }
   }
 
+  bool _canConfirmAccountAction(String? userId) {
+    if (!mounted || _signOutInFlight || _deleteInFlight) return false;
+    final auth = ref.read(authSessionProvider);
+    if (auth.isSignedIn && userId != null && auth.userId == userId) return true;
+    _showVaultNotice(
+      'Check which account is signed in, then try again.',
+      title: 'Account changed',
+      type: NotificationType.warning,
+    );
+    return false;
+  }
+
   Future<void> _showSignOutDialog() async {
-    final email = ref.read(authSessionProvider).email;
-    final backupIsOn = ref
-        .read(subscriptionLifecycleProvider)
-        .canUploadCloudChanges;
-    var waiting = 0;
-    try {
-      waiting =
-          (await ref.read(syncOutboxRepositoryProvider).pendingItems()).length;
-    } catch (_) {}
-    if (!mounted) return;
+    final auth = ref.read(authSessionProvider);
+    final email = auth.email;
+    final backup = ref.read(backupStatusProvider);
+    final backupIsOn =
+        backup.isOn && ref.read(cloudBackupConsentStateProvider).isAccepted;
+    final waiting = backup.pendingCount;
     final waitingNote = backupIsOn && waiting > 0
         ? ' $waiting change${waiting == 1 ? ' hasn\'t' : 's haven\'t'} '
-              'backed up yet and will back up when you sign in again.'
+              'backed up yet. Sign back in with the same account to resume.'
         : '';
 
     await _showAccountActionSheet<void>(
@@ -199,9 +209,19 @@ class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
         primaryLabel: 'Sign out',
         onPrimaryPressed: () async {
           Navigator.of(sheetContext).pop();
-          await ref.read(authControllerProvider.notifier).signOut();
-          // No toast: the screen visibly switches to its signed-out state,
-          // and the sheet already explained what signing out means.
+          if (!_canConfirmAccountAction(auth.userId)) return;
+          setState(() => _signOutInFlight = true);
+          try {
+            await ref.read(authControllerProvider.notifier).signOut();
+          } catch (_) {
+            _showVaultNotice(
+              'Check your connection and try signing out again.',
+              title: "Couldn't sign out",
+              type: NotificationType.error,
+            );
+          } finally {
+            if (mounted) setState(() => _signOutInFlight = false);
+          }
         },
         secondaryLabel: 'Cancel',
         onSecondaryPressed: () => Navigator.of(sheetContext).pop(),
@@ -210,6 +230,7 @@ class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
   }
 
   Future<void> _showDeleteAccountDialog() async {
+    final userId = ref.read(authSessionProvider).userId;
     final runtimeConfig = ref.read(appRuntimeConfigProvider);
     final deletionUrl = runtimeConfig.accountDeletionUrl;
 
@@ -250,7 +271,7 @@ class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
         primaryEnabled: !_deleteInFlight,
         onPrimaryPressed: () {
           Navigator.of(sheetContext).pop();
-          _deleteAccount();
+          if (_canConfirmAccountAction(userId)) _deleteAccount();
         },
         secondaryLabel: 'Cancel',
         secondaryEnabled: !_deleteInFlight,
@@ -401,9 +422,11 @@ class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
                 color: colorScheme.outline.withValues(alpha: 0.2),
               ),
             ),
-            onPressed: _showSignOutDialog,
+            onPressed: _signOutInFlight || _deleteInFlight
+                ? null
+                : _showSignOutDialog,
             child: Text(
-              'Sign out',
+              _signOutInFlight ? 'Signing out...' : 'Sign out',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -418,7 +441,9 @@ class _AccountHubScreenState extends ConsumerState<AccountHubScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               foregroundColor: colorScheme.error,
             ),
-            onPressed: _deleteInFlight ? null : _showDeleteAccountDialog,
+            onPressed: _deleteInFlight || _signOutInFlight
+                ? null
+                : _showDeleteAccountDialog,
             child: Text(
               _deleteInFlight ? 'Deleting account...' : 'Delete account',
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -589,8 +614,8 @@ class _AccountSignInCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final title = hasPremium ? 'Sign in to back up' : 'Already have Premium?';
     final body = hasPremium
-        ? 'Keep your routines safe and get them back on a new phone.'
-        : 'Sign in to bring back your Premium and your backup.';
+        ? 'Sign in, then choose whether to back up your routines.'
+        : 'Use Restore purchase to check your plan. Sign in to access an existing backup.';
     return _AccountSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

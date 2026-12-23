@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
@@ -157,10 +158,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Steps'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home_hero_preview_toggle')),
+      findsOneWidget,
+    );
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('Last Run.'), findsOneWidget);
-    expect(find.byTooltip('App settings'), findsOneWidget);
+    expect(find.byTooltip('Home menu'), findsOneWidget);
+    expect(find.byTooltip('Your account'), findsOneWidget);
     expect(find.text('Reminders'), findsNothing);
     expect(find.text('Email'), findsNothing);
     // The unlabelled bell/mail/gear bar is gone: one Settings pill opens the
@@ -171,13 +176,18 @@ void main() {
     expect(find.text('2 steps'), findsWidgets);
     // The featured routine stays in the hero, and the other is below.
     expect(find.text('More routines'), findsOneWidget);
-    expect(find.text('1 routine'), findsOneWidget);
+    expect(find.text('1 routine'), findsNothing);
+    expect(find.text('Hold to reorder'), findsNothing);
     expect(find.text('Last Run'), findsNothing);
     expect(find.text('Newest'), findsOneWidget);
     expect(find.text('Not checked yet'), findsWidgets);
 
     await tester.ensureVisible(find.text('Newest'));
     await tester.pump();
+    final newest = tester.getSemantics(
+      find.bySemanticsLabel(RegExp(r'^Newest')),
+    );
+    expect(newest.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     await tester.tap(find.text('Newest'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -212,15 +222,19 @@ void main() {
       latestRun: _run(routineId: 1, finishedAt: thisMorning),
     );
 
-    expect(find.text('2 routines'), findsOneWidget);
+    expect(find.text('2 routines'), findsNothing);
     expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('home_hero_status_text')))
-          .data,
+      tester.widget<Text>(find.byKey(const ValueKey('home_hero_time'))).data,
       contains('8:02'),
     );
     expect(find.text('Yesterday'), findsOneWidget);
-    expect(find.text('Hold a routine to reorder'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home_routines_header')),
+        matching: find.text('Hold to reorder'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -297,7 +311,8 @@ void main() {
     expect(find.text('Routine 1.'), findsOneWidget);
     expect(find.text('Ready when you are'), findsNothing);
     expect(find.text('More routines'), findsOneWidget);
-    expect(find.text('6 routines'), findsOneWidget);
+    expect(find.text('6 routines'), findsNothing);
+    expect(find.text('Hold to reorder'), findsOneWidget);
 
     await tester.dragUntilVisible(
       find.text('Routine 7'),
@@ -338,22 +353,29 @@ void main() {
     final headerBottom = tester.getBottomLeft(find.text('pebble.')).dy;
     expect(top('home_hero_title'), greaterThan(headerBottom));
     expect(find.byKey(const ValueKey('home_hero_action_strip')), findsNothing);
-    // "4 steps" is the meta line, between the title and the steps.
+    // The primary action stays above the editable list as it opens.
     expect(
       tester
           .widget<Text>(find.byKey(const ValueKey('home_hero_routine_meta')))
           .data,
       '4 steps',
     );
+    expect(top('home_hero_status'), greaterThan(bottom('home_hero_title')));
+    expect(top('home_hero_cta_box'), greaterThan(bottom('home_hero_status')));
     expect(
       top('home_hero_routine_meta'),
-      greaterThan(bottom('home_hero_title')),
+      greaterThan(bottom('home_hero_cta_box')),
     );
+    expect(find.byKey(const ValueKey('home_hero_preview_list')), findsNothing);
+    final actionTop = top('home_hero_cta_box');
+    await tester.tap(find.text('4 steps'));
+    await tester.pump();
+    expect(top('home_hero_cta_box'), actionTop);
     expect(
       top('home_hero_preview_list'),
       greaterThan(bottom('home_hero_routine_meta')),
     );
-    // The settings pill sits in the card's top row, not among the steps.
+    // Routine settings stay in the top row when the steps are open.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('home_hero_preview_list')),
@@ -361,10 +383,11 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.byKey(const ValueKey('home_hero_status')), findsOneWidget);
     expect(
-      top('home_hero_cta_box'),
-      greaterThan(bottom('home_hero_preview_list')),
+      tester
+          .getSize(find.byKey(const ValueKey('home_hero_preview_toggle')))
+          .height,
+      greaterThanOrEqualTo(48),
     );
     expect(
       tester.getSize(find.byKey(const ValueKey('home_hero_cta_box'))).height,
@@ -376,9 +399,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Up next lists three steps and opens the rest in place', (
+  testWidgets('Home keeps backup visible and groups appearance with settings', (
     tester,
   ) async {
+    await _pumpHome(tester, routines: [_routine(id: 1, title: 'Departure')]);
+    expect(find.byTooltip('Your account'), findsOneWidget);
+    await tester.tap(find.byTooltip('Home menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('App settings'), findsOneWidget);
+    expect(find.text('Theme & colours'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home opens all steps in place from the summary', (tester) async {
     await _pumpHome(
       tester,
       surfaceSize: const Size(390, 1600),
@@ -391,16 +424,16 @@ void main() {
       ],
     );
 
-    expect(find.text('Long step 3'), findsOneWidget);
-    expect(find.text('Long step 4'), findsNothing);
-    expect(find.text('Show all 12 steps'), findsOneWidget);
+    expect(find.text('Long step 1'), findsNothing);
+    expect(find.text('Long step 12'), findsNothing);
+    expect(find.text('12 steps'), findsOneWidget);
 
-    await tester.tap(find.text('Show all 12 steps'));
+    await tester.tap(find.text('12 steps'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
 
     expect(find.text('Long step 12'), findsOneWidget);
-    expect(find.text('Show fewer'), findsOneWidget);
+    expect(find.text('Tap to edit'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -422,27 +455,27 @@ void main() {
       ],
     );
 
-    expect(find.text('Check windows'), findsOneWidget);
+    expect(find.text('Check windows'), findsNothing);
     expect(find.text('Keys in hand'), findsNothing);
     expect(find.text('Start'), findsOneWidget);
 
-    await tester.tap(find.text('Show all 4 steps'));
+    await tester.tap(find.text('4 steps'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
 
     expect(find.text('Keys in hand'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
 
-    await tester.tap(find.text('Show fewer'));
+    await tester.tap(find.text('4 steps'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
 
     expect(find.text('Keys in hand'), findsNothing);
-    expect(find.text('Show all 4 steps'), findsOneWidget);
+    expect(find.text('4 steps'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a routine of three steps or fewer has nothing to expand', (
+  testWidgets('short routines use the same expandable step summary', (
     tester,
   ) async {
     await _pumpHome(
@@ -456,12 +489,12 @@ void main() {
       ],
     );
 
+    expect(find.text('Check windows'), findsNothing);
+    await tester.tap(find.text('2 steps'));
+    await tester.pump();
     expect(find.text('Check windows'), findsOneWidget);
     expect(find.text('Pack wallet'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('home_hero_preview_toggle')),
-      findsNothing,
-    );
+    expect(find.text('Tap to edit'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -481,7 +514,7 @@ void main() {
     );
     expect(find.text('Step 5'), findsNothing);
 
-    await tester.tap(find.text('Show all 5 steps'));
+    await tester.tap(find.text('5 steps'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
     expect(find.text('Step 5'), findsOneWidget);
@@ -495,7 +528,7 @@ void main() {
     );
 
     expect(find.text('Step 5'), findsOneWidget);
-    expect(find.text('Show fewer'), findsOneWidget);
+    expect(find.text('Tap to edit'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -517,6 +550,8 @@ void main() {
       ],
     );
 
+    await tester.tap(find.text('3 steps'));
+    await tester.pump();
     expect(find.text('Pack wallet'), findsOneWidget);
 
     await tester.tap(find.text('Pack wallet'));
@@ -548,7 +583,7 @@ void main() {
       ],
     );
 
-    await tester.tap(find.text('Show all 12 steps'));
+    await tester.tap(find.text('12 steps'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
 
@@ -635,9 +670,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Steps'), findsOneWidget);
+    expect(find.text('No steps yet.'), findsOneWidget);
     expect(find.text('Morning Reset.'), findsOneWidget);
-    expect(find.byTooltip('App settings'), findsOneWidget);
+    expect(find.byTooltip('Home menu'), findsOneWidget);
     expect(find.text('Reminders'), findsNothing);
     expect(find.text('Email'), findsNothing);
     expect(find.byTooltip('Routine settings'), findsOneWidget);
@@ -659,6 +694,10 @@ void main() {
       ],
     );
 
+    await tester.ensureVisible(find.text('1 step'));
+    await tester.pump();
+    await tester.tap(find.text('1 step'));
+    await tester.pump();
     final label = tester.widget<Text>(find.text(longStep));
     expect(label.maxLines, 2);
     expect(label.overflow, TextOverflow.ellipsis);
@@ -690,6 +729,13 @@ void main() {
         .dy;
     final shelfTop = tester.getTopLeft(find.text('More routines')).dy;
     expect(ctaBottom, lessThan(shelfTop));
+    final title = find.byKey(const ValueKey('home_hero_title'));
+    final status = find.byKey(const ValueKey('home_hero_status'));
+    expect(
+      tester.getTopLeft(status).dy - tester.getBottomLeft(title).dy,
+      greaterThanOrEqualTo(10),
+    );
+    expect(shelfTop, lessThan(680 - 64));
     expect(tester.takeException(), isNull);
   });
 
@@ -1032,9 +1078,13 @@ void _checkedTests() {
 
     expect(find.byKey(const ValueKey('home_hero_status')), findsOneWidget);
     expect(find.textContaining('Checked today'), findsOneWidget);
-    expect(find.text('Step 0'), findsOneWidget);
+    expect(find.text('8:04\u00a0AM'), findsOneWidget);
+    expect(find.text('Step 0'), findsNothing);
     expect(find.text('Run again'), findsOneWidget);
-    // The status opens the check while the steps stay visible.
+    await tester.tap(find.text('5 steps'));
+    await tester.pump();
+    expect(find.text('Step 0'), findsOneWidget);
+    // The status still opens the check after expanding steps.
     await tester.tap(find.byKey(const ValueKey('home_hero_status')));
     await tester.pumpAndSettle();
     expect(find.byType(RoutineRunDetailScreen), findsOneWidget);
@@ -1068,9 +1118,10 @@ void _checkedTests() {
     final status = tester.widget<Text>(
       find.byKey(const ValueKey('home_hero_status_text')),
     );
-    expect(status.data, endsWith('8:04\u00a0AM'));
+    expect(find.text('8:04\u00a0AM'), findsOneWidget);
     expect(status.maxLines, isNull);
-    expect(find.text('Step 0'), findsOneWidget);
+    expect(find.text('4 steps'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Checked goes back to Start at the cut-off while Home is open', (
@@ -1095,7 +1146,7 @@ void _checkedTests() {
 
     expect(find.text('Run again'), findsNothing);
     expect(find.text('Start'), findsOneWidget);
-    expect(find.text('Steps'), findsOneWidget);
+    expect(find.text('1 step'), findsOneWidget);
   });
 
   testWidgets('a saved run of the hero routine shows Resume, not Checked', (
@@ -1155,10 +1206,8 @@ void _checkedTests() {
       nextReminder: DateTime(2026, 10, 6, 8, 15),
     );
 
-    expect(
-      find.text('2 steps · 1 photo · Reminder 8:15\u00a0AM'),
-      findsOneWidget,
-    );
+    expect(find.text('2 steps'), findsOneWidget);
+    expect(find.text('1 photo · Reminder 8:15\u00a0AM'), findsOneWidget);
   });
 
   testWidgets('Home pluralises photo requirements', (tester) async {
@@ -1176,7 +1225,8 @@ void _checkedTests() {
       ],
     );
 
-    expect(find.text('2 steps · 2 photos'), findsOneWidget);
+    expect(find.text('2 steps'), findsOneWidget);
+    expect(find.text('2 photos'), findsOneWidget);
   });
 
   test('backup shows as a dot on the avatar, none when off', () {

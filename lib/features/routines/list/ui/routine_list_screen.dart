@@ -23,7 +23,6 @@ import 'package:pebble_routines/features/routines/creator/ui/routine_style_picke
 import 'package:pebble_routines/features/routines/creator/ui/reorder_steps_screen.dart';
 import 'package:pebble_routines/core/ui/zen_error_view.dart';
 import 'package:pebble_routines/features/routines/list/ui/routine_reminders_screen.dart';
-import 'package:pebble_routines/core/ui/pebble_navigation.dart';
 import 'package:pebble_routines/features/routines/list/providers/home_hero_state_provider.dart';
 import 'package:pebble_routines/features/routines/list/providers/routine_list_provider.dart';
 import 'package:pebble_routines/features/routines/list/ui/home_hero_widgets.dart';
@@ -37,7 +36,7 @@ import 'package:pebble_routines/features/routines/composer/ui/routine_composer_s
 import 'package:pebble_routines/core/theme/theme_provider.dart';
 import 'package:pebble_routines/core/theme/colors.dart';
 import 'package:pebble_routines/core/theme/routine_palette.dart';
-import 'package:pebble_routines/core/ui/pebble_stones.dart';
+import 'package:pebble_routines/features/routines/list/ui/home_ripple_stone.dart';
 import 'package:pebble_routines/features/routines/cover/routine_cover.dart';
 import 'package:pebble_routines/features/routines/cover/routine_cover_view.dart';
 import 'package:pebble_routines/features/routines/execution/data/services/routine_player_photo_picker.dart';
@@ -215,12 +214,7 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Spacer(),
-                            // The stone waits where the first routine will
-                            // go. It leaves once there is one.
-                            const PebbleStones(
-                              scene: PebbleStonesScene.ripple,
-                              size: 148,
-                            ),
+                            HomeRippleStone(color: context.done, width: 160),
                             const SizedBox(height: PebbleSpacing.xl),
                             Text(
                               'Start with one routine.',
@@ -529,20 +523,6 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
                         },
                       ),
                     ),
-                  if (otherRoutines.length > 1)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: PebbleSpacing.sm),
-                        child: Text(
-                          'Hold a routine to reorder',
-                          textAlign: TextAlign.center,
-                          style: PebbleType.of(context).caption.copyWith(
-                            fontStyle: FontStyle.italic,
-                            color: context.readableSecondaryText,
-                          ),
-                        ),
-                      ),
-                    ),
                   SliverToBoxAdapter(
                     child: SizedBox(
                       height: _bottomNavHeight + bottomSafe + PebbleSpacing.xl,
@@ -591,12 +571,13 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
       final run = latestRuns[routine.id];
       return run != null && _isToday(run.finishedAt);
     }).length;
-    final count = routines.length;
     final hint = checkedToday > 0
         ? '$checkedToday checked today'
-        : '$count ${count == 1 ? 'routine' : 'routines'}';
+        : routines.length > 1
+        ? 'Hold to reorder'
+        : null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, PebbleSpacing.xxl, 2, 6),
+      padding: const EdgeInsets.fromLTRB(2, PebbleSpacing.xl, 2, 6),
       child: Wrap(
         key: const ValueKey('home_routines_header'),
         alignment: WrapAlignment.spaceBetween,
@@ -615,16 +596,16 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Text(
-              hint,
-              key: const ValueKey('home_routines_count_hint'),
-              style: PebbleType.of(
-                context,
-              ).caption.copyWith(color: context.readableSecondaryText),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Text(
+                hint,
+                style: PebbleType.of(
+                  context,
+                ).caption.copyWith(color: context.readableSecondaryText),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -640,7 +621,7 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           PebbleSpacing.gutter(width),
-          PebbleSpacing.lg,
+          PebbleSpacing.sm,
           PebbleSpacing.gutter(width),
           PebbleSpacing.sm,
         ),
@@ -670,23 +651,35 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
               ),
             ),
             const HomeThemeButton(),
-            PebbleGlassIconButton(
-              flat: true,
-              tooltip: 'Theme & colours',
-              icon: LucideIcons.palette,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AppearanceScreen()),
-              ),
-            ),
-            const SizedBox(width: PebbleSpacing.xs),
-            PebbleGlassIconButton(
-              flat: true,
-              tooltip: 'App settings',
-              icon: LucideIcons.settings,
-              onPressed: () => context.push('/settings'),
-            ),
-            const SizedBox(width: PebbleSpacing.xs),
             const HomeAccountButton(),
+            const SizedBox(width: PebbleSpacing.xs),
+            PopupMenuButton<_HomeMenuItem>(
+              tooltip: 'Home menu',
+              icon: Icon(LucideIcons.menu, color: foundation.textPrimary),
+              position: PopupMenuPosition.under,
+              onSelected: (item) {
+                switch (item) {
+                  case _HomeMenuItem.settings:
+                    context.push('/settings');
+                  case _HomeMenuItem.appearance:
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AppearanceScreen(),
+                      ),
+                    );
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _HomeMenuItem.settings,
+                  child: Text('App settings'),
+                ),
+                PopupMenuItem(
+                  value: _HomeMenuItem.appearance,
+                  child: Text('Theme & colours'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -708,6 +701,8 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
         .contains(routine.id);
     final steps = _stepCountForRoutine(routine);
     final routineColor = _routineAccentColor(routine, themeData, index);
+    final stackStatus =
+        !isRestricted && MediaQuery.textScalerOf(context).scale(14) > 18;
     final icon = RoutineIconCatalog.resolve(routine.emoji).icon;
     final metadata = <String>[
       '$steps ${steps == 1 ? 'step' : 'steps'}',
@@ -758,9 +753,32 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
       );
     }
 
+    void selectRoutine() {
+      if (isRestricted) {
+        showLockedRoutineSheet(context, routine);
+        return;
+      }
+      ref.read(homeRoutineHighlightProvider.notifier).state = null;
+      if (_focusedRoutineId != routine.id) {
+        setState(() => _focusedRoutineId = routine.id);
+      }
+      if (_homeScrollController.hasClients) {
+        unawaited(
+          _homeScrollController.animateTo(
+            0,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? const Duration(milliseconds: 1)
+                : PebbleMotion.emphasized,
+            curve: PebbleMotion.emphasizedCurve,
+          ),
+        );
+      }
+    }
+
     return Semantics(
       button: true,
       selected: isSelected,
+      onTap: selectRoutine,
       label: [
         routine.title,
         subtitle,
@@ -785,27 +803,7 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
             type: MaterialType.transparency,
             child: InkWell(
               borderRadius: PebbleRadius.smAll,
-              onTap: () {
-                if (isRestricted) {
-                  showLockedRoutineSheet(context, routine);
-                  return;
-                }
-                ref.read(homeRoutineHighlightProvider.notifier).state = null;
-                if (_focusedRoutineId != routine.id) {
-                  setState(() => _focusedRoutineId = routine.id);
-                }
-                if (_homeScrollController.hasClients) {
-                  unawaited(
-                    _homeScrollController.animateTo(
-                      0,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? const Duration(milliseconds: 1)
-                          : PebbleMotion.emphasized,
-                      curve: PebbleMotion.emphasizedCurve,
-                    ),
-                  );
-                }
-              },
+              onTap: selectRoutine,
               child: AnimatedContainer(
                 duration: PebbleMotion.quick,
                 constraints: const BoxConstraints(minHeight: _routineRowHeight),
@@ -820,7 +818,7 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
                   borderRadius: PebbleRadius.smAll,
                 ),
                 child: Opacity(
-                  opacity: isRestricted ? 0.6 : 1,
+                  opacity: isRestricted ? 0.84 : 1,
                   child: Row(
                     children: [
                       _RoutineStone(
@@ -837,7 +835,7 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
                           children: [
                             Text(
                               routine.title,
-                              maxLines: 1,
+                              maxLines: stackStatus ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 15,
@@ -853,11 +851,14 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: type.caption.copyWith(color: secondary),
                             ),
+                            if (stackStatus) status,
                           ],
                         ),
                       ),
-                      const SizedBox(width: PebbleSpacing.sm),
-                      status,
+                      if (!stackStatus) ...[
+                        const SizedBox(width: PebbleSpacing.sm),
+                        status,
+                      ],
                     ],
                   ),
                 ),
@@ -1756,8 +1757,9 @@ class _RoutineListScreenState extends ConsumerState<RoutineListScreen> {
   }
 }
 
+enum _HomeMenuItem { settings, appearance }
+
 const _homeStepsPreviewExpandedKey = 'homeStepsPreviewExpanded';
-const _homePreviewStepCount = 3;
 
 class _HomeHeroStage extends ConsumerStatefulWidget {
   const _HomeHeroStage({
@@ -1822,10 +1824,6 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
         .watch(routineNextReminderProvider(widget.routine.id))
         .valueOrNull;
     final steps = widget.steps;
-    final canExpand = steps.length > _homePreviewStepCount;
-    final shownCount = _isPreviewExpanded || !canExpand
-        ? steps.length
-        : _homePreviewStepCount;
     final checked = state.kind == HomeHeroKind.checked;
     final inProgress = state.kind == HomeHeroKind.inProgress;
     final latestRun = state.latestRun;
@@ -1849,209 +1847,261 @@ class _HomeHeroStageState extends ConsumerState<_HomeHeroStage> {
         ? 'Not checked yet'
         : checked && tally != null && tally.skipped > 0
         ? 'Checked ${tally.done} of ${tally.total} · '
-              '${tally.skipped} skipped · '
-              '${displayTime(latestRun.finishedAt)}'
+              '${tally.skipped} skipped'
         : '${checked ? 'Checked' : 'Last checked'} '
-              '${_dayLabel(latestRun.finishedAt)} · '
-              '${displayTime(latestRun.finishedAt)}';
+              '${_dayLabel(latestRun.finishedAt)}';
     final canOpenCheck = latestRun != null && !inProgress;
-    final statusColor = ensureContrast(
-      context.done,
-      backgrounds: [foundation.bgBase],
+    final stone = checked
+        ? context.done
+        : Theme.of(context).colorScheme.primary;
+    final tint = Color.alphaBlend(
+      stone.withValues(
+        alpha: Theme.of(context).brightness == Brightness.dark ? 0.14 : 0.09,
+      ),
+      foundation.bgBase,
+    );
+    final secondary = ensureContrast(
+      foundation.textSecondary,
+      backgrounds: [tint],
       strongest: foundation.textPrimary,
     );
+    final compact = MediaQuery.sizeOf(context).height < 720;
+    final expanded = _isPreviewExpanded && steps.isNotEmpty;
 
     return Column(
       key: const ValueKey('home_hero_stage'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: _RoutineStone(color: widget.accentColor, icon: icon),
-            ),
-            const SizedBox(width: PebbleSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
+        Material(
+          color: tint,
+          borderRadius: PebbleRadius.lgAll,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, expanded ? 10 : 2),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      child: Center(
+                        child: _RoutineStone(
+                          color: widget.accentColor,
+                          icon: icon,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
                         child: Text.rich(
                           key: const ValueKey('home_hero_title'),
                           _titleSpan(widget.routine.title, widget.accentColor),
-                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: PebbleFonts.serif(
-                            fontSize: 32,
+                            fontSize: 26,
                             fontWeight: FontWeight.w400,
-                            height: 1.08,
-                            letterSpacing: -0.6,
+                            height: 1.1,
+                            letterSpacing: -0.4,
                             color: foundation.textPrimary,
                           ),
                         ),
                       ),
-                      IconButton(
-                        key: const ValueKey('home_hero_settings'),
-                        tooltip: 'Routine settings',
-                        onPressed: widget.onSettings,
-                        icon: const Icon(LucideIcons.squarePen, size: 20),
-                        color: context.readableAccentText(widget.accentColor),
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    metaParts.join(' · '),
-                    key: const ValueKey('home_hero_routine_meta'),
-                    softWrap: true,
-                    style: type.caption.copyWith(
-                      color: context.readableSecondaryText,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: PebbleSpacing.lg),
-        Material(
-          key: const ValueKey('home_hero_status'),
-          color: Color.alphaBlend(context.doneContainer, foundation.bgBase),
-          borderRadius: PebbleRadius.mdAll,
-          child: InkWell(
-            onTap: canOpenCheck
-                ? () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RoutineRunDetailScreen(run: latestRun),
-                    ),
-                  )
-                : null,
-            borderRadius: PebbleRadius.mdAll,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: PebbleSpacing.md,
-                  vertical: PebbleSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      inProgress
-                          ? LucideIcons.rotateCcw
-                          : latestRun == null
-                          ? LucideIcons.circle
-                          : LucideIcons.check,
-                      size: 20,
-                      color: statusColor,
-                    ),
-                    const SizedBox(width: PebbleSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        statusText,
-                        key: const ValueKey('home_hero_status_text'),
-                        style: type.body.copyWith(
-                          color: foundation.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    IconButton(
+                      key: const ValueKey('home_hero_settings'),
+                      tooltip: 'Routine settings',
+                      onPressed: widget.onSettings,
+                      icon: const Icon(Icons.more_horiz, size: 24),
+                      color: secondary,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 48,
+                        height: 48,
                       ),
                     ),
-                    if (canOpenCheck)
-                      Icon(
-                        LucideIcons.chevronRight,
-                        size: 20,
-                        color: context.readableSecondaryText,
-                      ),
                   ],
                 ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: PebbleSpacing.lg),
-        Row(
-          children: [
-            Text(
-              'Steps',
-              style: type.overline.copyWith(
-                color: context.readableSecondaryText,
-              ),
-            ),
-            if (steps.isNotEmpty) ...[
-              const SizedBox(width: PebbleSpacing.sm),
-              Text(
-                'Tap to edit',
-                style: type.caption.copyWith(
-                  color: context.readableSecondaryText,
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: PebbleSpacing.xs),
-        if (steps.isEmpty)
-          Text('No steps yet.', style: type.body)
-        else
-          Column(
-            key: const ValueKey('home_hero_preview_list'),
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < shownCount; i++)
-                _HomeHeroStepRow(
-                  step: steps[i],
-                  index: i + 1,
-                  isFirst: i == 0,
-                  onTap: () => widget.onEditStep(i),
-                ),
-            ],
-          ),
-        if (canExpand)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              key: const ValueKey('home_hero_preview_toggle'),
-              onPressed: () => _setPreviewExpanded(!_isPreviewExpanded),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                foregroundColor: context.readableAccentText(widget.accentColor),
-              ),
-              child: Text(
-                _isPreviewExpanded
-                    ? 'Show fewer'
-                    : 'Show all ${steps.length} steps',
-              ),
-            ),
-          ),
-        const SizedBox(height: PebbleSpacing.md),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SizedBox(
-            key: const ValueKey('home_hero_cta_box'),
-            child: checked
-                ? PebbleButton.secondary(
-                    key: const ValueKey('home_hero_cta'),
-                    expand: false,
-                    onPressed: widget.onBegin,
-                    icon: LucideIcons.rotateCcw,
-                    label: 'Run again',
-                  )
-                : PebbleButton.primary(
-                    key: const ValueKey('home_hero_cta'),
-                    expand: false,
-                    onPressed: widget.onBegin,
-                    icon: inProgress ? LucideIcons.rotateCcw : LucideIcons.play,
-                    label: inProgress ? 'Resume' : 'Start',
+                const SizedBox(height: PebbleSpacing.sm),
+                Semantics(
+                  button: canOpenCheck,
+                  hint: canOpenCheck ? 'View check details' : null,
+                  child: InkWell(
+                    key: const ValueKey('home_hero_status'),
+                    onTap: canOpenCheck
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  RoutineRunDetailScreen(run: latestRun),
+                            ),
+                          )
+                        : null,
+                    borderRadius: PebbleRadius.mdAll,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: HomeRippleStone(
+                            color: stone,
+                            checked: checked && (tally?.skipped ?? 0) == 0,
+                            width: compact ? 116 : 144,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                statusText,
+                                key: const ValueKey('home_hero_status_text'),
+                                textAlign: TextAlign.center,
+                                style: type.body.copyWith(
+                                  color: secondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            if (canOpenCheck)
+                              Icon(
+                                LucideIcons.chevronRight,
+                                size: 16,
+                                color: secondary,
+                              ),
+                          ],
+                        ),
+                        if (canOpenCheck)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                displayTime(latestRun.finishedAt),
+                                key: const ValueKey('home_hero_time'),
+                                style: PebbleFonts.serif(
+                                  fontSize: 36,
+                                  height: 1.15,
+                                  color: foundation.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
+                ),
+                SizedBox(height: compact ? 10 : 14),
+                SizedBox(
+                  key: const ValueKey('home_hero_cta_box'),
+                  child: checked
+                      ? PebbleButton.secondary(
+                          key: const ValueKey('home_hero_cta'),
+                          expand: false,
+                          onPressed: widget.onBegin,
+                          icon: LucideIcons.rotateCcw,
+                          label: 'Run again',
+                        )
+                      : PebbleButton.primary(
+                          key: const ValueKey('home_hero_cta'),
+                          onPressed: widget.onBegin,
+                          icon: inProgress
+                              ? LucideIcons.rotateCcw
+                              : LucideIcons.play,
+                          label: inProgress ? 'Resume' : 'Start',
+                        ),
+                ),
+                SizedBox(height: compact ? 12 : 18),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: foundation.borderSubtle,
+                ),
+                Semantics(
+                  expanded: steps.isEmpty ? null : expanded,
+                  hint: steps.isEmpty
+                      ? null
+                      : expanded
+                      ? 'Hide steps'
+                      : 'Show steps to edit',
+                  child: InkWell(
+                    key: const ValueKey('home_hero_preview_toggle'),
+                    borderRadius: PebbleRadius.mdAll,
+                    onTap: steps.isEmpty
+                        ? null
+                        : () => _setPreviewExpanded(!expanded),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  steps.isEmpty
+                                      ? 'No steps yet.'
+                                      : metaParts.first,
+                                  key: const ValueKey('home_hero_routine_meta'),
+                                  style: type.body.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: foundation.textPrimary,
+                                  ),
+                                ),
+                                if (expanded || metaParts.length > 1)
+                                  Text(
+                                    [
+                                      ...metaParts.skip(1),
+                                      if (expanded) 'Tap to edit',
+                                    ].join(' · '),
+                                    style: type.caption.copyWith(
+                                      color: secondary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (steps.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Icon(
+                              expanded
+                                  ? LucideIcons.chevronUp
+                                  : LucideIcons.chevronDown,
+                              size: 18,
+                              color: secondary,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (expanded)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Column(
+                      key: const ValueKey('home_hero_preview_list'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < steps.length; i++)
+                          _HomeHeroStepRow(
+                            step: steps[i],
+                            index: i + 1,
+                            isFirst: i == 0,
+                            onTap: () => widget.onEditStep(i),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         if (!_styleCardDismissed &&
@@ -2112,13 +2162,17 @@ class _RoutineStone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tint = Color.alphaBlend(
+      color.withValues(alpha: 0.14),
+      context.darkFoundation.bgBase,
+    );
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: ShapeDecoration(
-        color: color,
-        // Slightly uneven corners, so it reads as a pebble, not a button.
+        color: tint,
+        // Slightly uneven corners echo the larger stone above.
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.only(
             topLeft: Radius.elliptical(16, 18),
@@ -2128,7 +2182,16 @@ class _RoutineStone extends StatelessWidget {
           ),
         ),
       ),
-      child: Icon(icon, size: 17, color: context.darkFoundation.bgBase),
+      child: Icon(
+        icon,
+        size: 19,
+        color: ensureContrast(
+          color,
+          backgrounds: [tint],
+          strongest: context.darkFoundation.textPrimary,
+          minContrast: kMinLargeTextContrast,
+        ),
+      ),
     );
   }
 }

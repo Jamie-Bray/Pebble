@@ -63,6 +63,19 @@ class _ThrowingRestoreCoordinator implements CloudRestoreCoordinator {
   }
 }
 
+class _ThrowingManualSync implements CloudSyncCoordinator {
+  int attempts = 0;
+
+  @override
+  Future<ManualSyncResult> runManualSync() async {
+    attempts++;
+    throw StateError('private path');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeProofStorage implements RoutineSessionProofStorage {
   @override
   Future<void> enforceRetentionPolicy({required bool isPremium}) async {}
@@ -233,6 +246,7 @@ class _UnavailableAccountTestPurchaseRepository
 
 _UiHarness _buildUiContainer({
   required AuthSessionSummary auth,
+  StateProvider<AuthSessionSummary>? liveSession,
   required EntitlementState entitlement,
   required PersonalCloudAccessState cloudAccess,
   required SubscriptionAccountState account,
@@ -253,7 +267,10 @@ _UiHarness _buildUiContainer({
     container: ProviderContainer(
       overrides: [
         localDbProvider.overrideWithValue(database),
-        authSessionProvider.overrideWithValue(auth),
+        if (liveSession == null)
+          authSessionProvider.overrideWithValue(auth)
+        else
+          authSessionProvider.overrideWith((ref) => ref.watch(liveSession)),
         entitlementStateProvider.overrideWithValue(entitlement),
         personalCloudAccessProvider.overrideWithValue(cloudAccess),
         cloudBackupConsentStateProvider.overrideWithValue(
@@ -1499,13 +1516,16 @@ void main() {
       'says honestly what happens to history',
       (tester) async {
         final noticedAt = DateTime.now().subtract(const Duration(days: 2));
+        const original = AuthSessionSummary(
+          isSignedIn: true,
+          userId: 'user-1',
+          email: 'jamie@example.com',
+          provider: 'google',
+        );
+        final session = StateProvider<AuthSessionSummary>((ref) => original);
         final harness = _buildUiContainer(
-          auth: const AuthSessionSummary(
-            isSignedIn: true,
-            userId: 'user-1',
-            email: 'jamie@example.com',
-            provider: 'google',
-          ),
+          auth: original,
+          liveSession: session,
           entitlement: const EntitlementState(
             personalTier: UserTier.personalFree,
             source: EntitlementSource.revenueCat,
@@ -1570,6 +1590,20 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('this does not cancel it'), findsOneWidget);
+
+        // A confirmation left open for the first account cannot delete another.
+        harness.container
+            .read(session.notifier)
+            .state = const AuthSessionSummary(
+          isSignedIn: true,
+          userId: 'user-2',
+          email: 'other@example.com',
+          provider: 'google',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete account').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Account changed'), findsOneWidget);
       },
     );
 
@@ -1784,12 +1818,33 @@ void main() {
         // No tap needed: the sheet is already open, once.
         expect(find.text(cloudBackupConsentText), findsOneWidget);
         expect(harness.container.read(backupTurnOnPromptProvider), isFalse);
+        await tester.tap(find.text('Not now'));
+        await tester.pumpAndSettle();
+        expect(find.text(cloudBackupConsentText), findsNothing);
+        expect(harness.container.read(backupTurnOnPromptProvider), isFalse);
+        expect(
+          harness.container.read(cloudBackupConsentStateProvider).isAccepted,
+          isFalse,
+        );
+
+        // Premium alone does not mean this phone has an active backup.
+        await _pumpAccountWidget(tester, harness, const AccountHubScreen());
+        await tester.ensureVisible(find.text('Sign out'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Sign out'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Local routines stay on this phone.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Backup pauses until'), findsNothing);
       },
     );
 
-    testWidgets('/cloud-backup shows active backup and manual sync action', (
+    testWidgets('/cloud-backup keeps manual backup available after a failure', (
       tester,
     ) async {
+      final sync = _ThrowingManualSync();
       final harness = _buildUiContainer(
         auth: const AuthSessionSummary(
           isSignedIn: true,
@@ -1824,6 +1879,7 @@ void main() {
           lastSyncError: null,
         ),
         pendingCount: 0,
+        extraOverrides: [cloudSyncCoordinatorProvider.overrideWithValue(sync)],
       );
       addTearDown(() async {
         harness.container.dispose();
@@ -1838,6 +1894,16 @@ void main() {
       expect(find.byType(Switch), findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
       expect(find.text("What's backed up"), findsOneWidget);
+
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        await tester.tap(find.text('Back up now'));
+        await tester.pumpAndSettle();
+        expect(sync.attempts, attempt);
+        expect(find.text("Couldn't finish backing up"), findsOneWidget);
+        expect(find.textContaining('private path'), findsNothing);
+        await tester.pump(const Duration(seconds: 7));
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('/cloud-backup shows ownership mismatch choices only there', (
@@ -1891,87 +1957,113 @@ void main() {
       expect(find.text('Keep backup off'), findsWidgets);
     });
 
-    testWidgets(
-      'failed bootstrap merge surfaces error state instead of stuck preparing',
-      (tester) async {
-        SharedPreferences.setMockInitialValues(const {});
-        final prefs = await SharedPreferences.getInstance();
-        final harness = _buildUiContainer(
-          auth: const AuthSessionSummary(
+    for (final changedAccount in [true, false]) {
+      testWidgets(
+        changedAccount
+            ? 'changing accounts invalidates an open ownership confirmation'
+            : 'failed bootstrap merge surfaces error state instead of stuck preparing',
+        (tester) async {
+          SharedPreferences.setMockInitialValues(const {});
+          final prefs = await SharedPreferences.getInstance();
+          const accountBeingReviewed = AuthSessionSummary(
             isSignedIn: true,
             userId: 'user-2',
             email: 'jamie@example.com',
             provider: 'google',
-          ),
-          entitlement: const EntitlementState(
-            personalTier: UserTier.personalPremium,
-            source: EntitlementSource.serverVerified,
-            lastCheckedAt: null,
-            isRefreshing: false,
-            lastError: null,
-            status: EntitlementStatus.personalPremium,
-          ),
-          cloudAccess: const PersonalCloudAccessState(
-            status: PersonalCloudAccessStatus.accountSwitchBlocked,
-            label: 'Backup blocked',
-            detail: 'Review needed.',
-          ),
-          account: const SubscriptionAccountState(
-            entitlementTier: UserTier.personalPremium,
-            entitlementStatus: EntitlementStatus.personalPremium,
-            entitlementSource: EntitlementSource.serverVerified,
-            pendingTier: null,
-            bootstrapStatus: BootstrapStatus.error,
-            userId: 'user-2',
-            email: 'jamie@example.com',
-            authProvider: 'google',
-            lastBootstrapAt: null,
-            lastSyncAt: null,
-            lastSyncError: 'Some Pebble data belongs to another account.',
-          ),
-          pendingCount: 0,
-          extraOverrides: [
-            cloudRestoreCoordinatorProvider.overrideWithValue(
-              _ThrowingRestoreCoordinator(),
+          );
+          final session = StateProvider<AuthSessionSummary>(
+            (ref) => accountBeingReviewed,
+          );
+          final harness = _buildUiContainer(
+            auth: accountBeingReviewed,
+            liveSession: session,
+            entitlement: const EntitlementState(
+              personalTier: UserTier.personalPremium,
+              source: EntitlementSource.serverVerified,
+              lastCheckedAt: null,
+              isRefreshing: false,
+              lastError: null,
+              status: EntitlementStatus.personalPremium,
             ),
-            sharedPreferencesProvider.overrideWithValue(prefs),
-          ],
-        );
-        addTearDown(() async {
-          harness.container.dispose();
-          await harness.database.close();
-        });
-        await harness.database.routineDao.insertOrUpdateRoutine(
-          _buildRoutine(ownerUserId: 'user-1'),
-        );
-        await _primeUiState(harness.container);
+            cloudAccess: const PersonalCloudAccessState(
+              status: PersonalCloudAccessStatus.accountSwitchBlocked,
+              label: 'Backup blocked',
+              detail: 'Review needed.',
+            ),
+            account: const SubscriptionAccountState(
+              entitlementTier: UserTier.personalPremium,
+              entitlementStatus: EntitlementStatus.personalPremium,
+              entitlementSource: EntitlementSource.serverVerified,
+              pendingTier: null,
+              bootstrapStatus: BootstrapStatus.error,
+              userId: 'user-2',
+              email: 'jamie@example.com',
+              authProvider: 'google',
+              lastBootstrapAt: null,
+              lastSyncAt: null,
+              lastSyncError: 'Some Pebble data belongs to another account.',
+            ),
+            pendingCount: 0,
+            extraOverrides: [
+              cloudRestoreCoordinatorProvider.overrideWithValue(
+                _ThrowingRestoreCoordinator(),
+              ),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+            ],
+          );
+          addTearDown(() async {
+            harness.container.dispose();
+            await harness.database.close();
+          });
+          await harness.database.routineDao.insertOrUpdateRoutine(
+            _buildRoutine(ownerUserId: 'user-1'),
+          );
+          await _primeUiState(harness.container);
 
-        await _pumpAccountWidget(tester, harness, const CloudBackupScreen());
+          await _pumpAccountWidget(tester, harness, const CloudBackupScreen());
 
-        final mismatchButton = find.widgetWithText(
-          FilledButton,
-          'Use this account',
-        );
-        await tester.ensureVisible(mismatchButton.first);
-        await tester.pumpAndSettle();
-        await tester.tap(mismatchButton.first);
-        await tester.pumpAndSettle();
+          final mismatchButton = find.widgetWithText(
+            FilledButton,
+            'Use this account',
+          );
+          await tester.ensureVisible(mismatchButton.first);
+          await tester.pumpAndSettle();
+          await tester.tap(mismatchButton.first);
+          await tester.pumpAndSettle();
 
-        // Confirm in the ownership sheet.
-        expect(find.text('Use this account for this phone?'), findsOneWidget);
-        await tester.tap(
-          find.widgetWithText(FilledButton, 'Use this account').last,
-        );
-        await tester.pumpAndSettle();
+          // Confirm in the ownership sheet.
+          expect(find.text('Use this account for this phone?'), findsOneWidget);
+          if (changedAccount) {
+            harness.container
+                .read(session.notifier)
+                .state = const AuthSessionSummary(
+              isSignedIn: true,
+              userId: 'user-3',
+              email: 'someone@example.com',
+              provider: 'google',
+            );
+            await tester.pump();
+          }
+          await tester.tap(
+            find.widgetWithText(FilledButton, 'Use this account').last,
+          );
+          await tester.pumpAndSettle();
 
-        final account = harness.container.read(
-          subscriptionAccountControllerProvider,
-        );
-        expect(account.bootstrapStatus, BootstrapStatus.error);
-        expect(account.lastSyncError, isNotNull);
-        expect(find.text("Couldn't continue"), findsOneWidget);
-      },
-    );
+          if (changedAccount) {
+            final routines = await harness.database.routineDao.getAllRoutines();
+            expect(routines.single.ownerUserId, 'user-1');
+            expect(find.text('Account changed'), findsOneWidget);
+            return;
+          }
+          final account = harness.container.read(
+            subscriptionAccountControllerProvider,
+          );
+          expect(account.bootstrapStatus, BootstrapStatus.error);
+          expect(account.lastSyncError, isNotNull);
+          expect(find.text("Couldn't continue"), findsOneWidget);
+        },
+      );
+    }
 
     testWidgets('cloud backup back button falls back to /account-hub', (
       tester,

@@ -41,10 +41,12 @@ void main() {
 
     expect(find.text('£1.79'), findsOneWidget);
     expect(find.text('£14.99'), findsOneWidget);
-    expect(find.text('per year, £1.25/month'), findsOneWidget);
-    expect(find.text('Continue with £14.99/year'), findsOneWidget);
+    expect(find.text('£1.25 a month'), findsOneWidget);
+    expect(find.text('Continue with £14.99 a year'), findsOneWidget);
     expect(
-      find.textContaining('Personal Premium Annual: £14.99 per year.'),
+      find.textContaining(
+        'Personal Premium renews automatically at £14.99 per year until cancelled.',
+      ),
       findsOneWidget,
     );
   });
@@ -64,7 +66,7 @@ void main() {
       ThemeId.nordicNight,
     ).extension<PebbleDarkFoundation>()!;
 
-    for (final label in ['WHAT YOU GET', 'PERSONAL PREMIUM']) {
+    for (final label in ['Compare Free and Premium', 'Personal Premium']) {
       await _scrollUntilVisible(tester, find.text(label).first);
       final color = tester.widget<Text>(find.text(label).first).style!.color!;
       for (final bg in [foundation.bgBase, foundation.surfaceLow]) {
@@ -100,16 +102,19 @@ void main() {
     );
 
     expect(find.byType(PageView), findsNothing);
-    expect(find.text('PERSONAL PREMIUM'), findsOneWidget);
+    expect(find.text('Personal Premium'), findsOneWidget);
     expect(
-      find.textContaining('More Pebble.', findRichText: true),
+      find.textContaining('Unlimited routines\nand steps.', findRichText: true),
       findsOneWidget,
     );
+    expect(find.textContaining('See 21 days of history.'), findsOneWidget);
+    expect(find.text('Compare Free and Premium'), findsOneWidget);
+    expect(find.text('Routine builder'), findsNothing);
     expect(
-      find.textContaining('Same simple app.', findRichText: true),
-      findsOneWidget,
+      tester.getTopLeft(find.text('Annual')).dy,
+      lessThan(tester.getTopLeft(find.text('Monthly')).dy),
     );
-    expect(find.text('WHAT YOU GET'), findsOneWidget);
+    await _openComparison(tester);
     for (final label in [
       'Routines and steps',
       'Routine builder',
@@ -130,11 +135,12 @@ void main() {
     expect(find.text('\$0.99'), findsWidgets);
     expect(find.text('\$6.99'), findsWidgets);
 
-    expect(find.text('Continue with \$6.99/year'), findsOneWidget);
+    expect(find.text('Continue with \$6.99 a year'), findsOneWidget);
     expect(find.textContaining('7-day free trial'), findsNothing);
 
     expect(find.text('Restore purchase'), findsOneWidget);
     expect(find.text('Details'), findsOneWidget);
+    await _scrollUntilVisible(tester, find.text('Details'));
     final semantics = tester.ensureSemantics();
     for (final label in [
       'Subscription details',
@@ -147,8 +153,7 @@ void main() {
     expect(find.text('\u00c2\u00b7'), findsNothing);
     expect(
       find.text(
-        'Personal Premium Annual: \$6.99 per year. '
-        'Renews automatically until cancelled.',
+        'Personal Premium renews automatically at \$6.99 per year until cancelled.',
       ),
       findsOneWidget,
     );
@@ -170,6 +175,10 @@ void main() {
     await tester.tap(link);
     await tester.pumpAndSettle();
 
+    expect(
+      find.textContaining('Personal Premium Annual at \$6.99 per year.'),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('Cancel anytime in Google Play'),
       findsOneWidget,
@@ -195,6 +204,8 @@ void main() {
         ),
       ],
     );
+    await _openComparison(tester);
+    await _scrollUntilVisible(tester, find.text('Free'));
     const premiumNote = 'Backup starts after you sign in and turn it on.';
     const freeNote =
         'Pebble still works free. You can upgrade when you need more.';
@@ -232,7 +243,7 @@ void main() {
       ],
     );
 
-    expect(find.text('Continue with \$0.99/month'), findsOneWidget);
+    expect(find.text('Continue with \$0.99 a month'), findsOneWidget);
   });
 
   testWidgets('premium CTA shows the yearly Google Play plan', (tester) async {
@@ -245,7 +256,7 @@ void main() {
       ],
     );
 
-    expect(find.text('Continue with \$6.99/year'), findsOneWidget);
+    expect(find.text('Continue with \$6.99 a year'), findsOneWidget);
     expect(find.text('BEST VALUE'), findsNothing);
   });
 
@@ -277,16 +288,32 @@ void main() {
       ],
     );
 
-    expect(find.text('per year, ¥100/month'), findsOneWidget);
-    expect(find.text('BEST VALUE'), findsOneWidget);
-    expect(find.text('Continue with ¥1,200/year'), findsOneWidget);
+    expect(find.text('¥100 a month'), findsOneWidget);
+    expect(find.text('BEST VALUE'), findsNothing);
+    expect(find.text('Continue with ¥1,200 a year'), findsOneWidget);
+    final selectedPlan = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.inMutuallyExclusiveGroup == true &&
+          widget.properties.selected == true,
+    );
+    expect(
+      tester.widget<Semantics>(selectedPlan).properties.label,
+      'Annual, ¥1,200 per year, equivalent to ¥100 a month',
+    );
     final monthly = find.text('Monthly');
     await _scrollUntilVisible(tester, monthly);
     await tester.tap(monthly);
     await tester.pumpAndSettle();
-    expect(find.text('Continue with ¥150/month'), findsOneWidget);
+    expect(find.text('Continue with ¥150 a month'), findsOneWidget);
     expect(
-      find.textContaining('Personal Premium Monthly: ¥150 per month.'),
+      tester.widget<Semantics>(selectedPlan).properties.label,
+      'Monthly, ¥150 per month',
+    );
+    expect(
+      find.textContaining(
+        'Personal Premium renews automatically at ¥150 per month until cancelled.',
+      ),
       findsOneWidget,
     );
   });
@@ -324,8 +351,9 @@ void main() {
       );
 
       expect(find.text('BEST VALUE'), findsNothing);
-      expect(find.text('per year'), findsOneWidget);
-      expect(find.text('Continue with ${annual.label}/year'), findsOneWidget);
+      expect(find.text('/ year'), findsOneWidget);
+      expect(find.textContaining('a month'), findsNothing);
+      expect(find.text('Continue with ${annual.label} a year'), findsOneWidget);
     });
   }
 
@@ -341,7 +369,7 @@ void main() {
       ],
     );
 
-    expect(find.text('Continue with \$6.99/year'), findsOneWidget);
+    expect(find.text('Continue with \$6.99 a year'), findsOneWidget);
   });
 
   testWidgets('a valid offer token cannot enable an unpriced annual plan', (
@@ -436,7 +464,7 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.text('Prices unavailable'), findsNothing);
-    expect(find.text('Continue with \$6.99/year'), findsOneWidget);
+    expect(find.text('Continue with \$6.99 a year'), findsOneWidget);
   });
 
   testWidgets('a store that never answers turns into Try again', (
@@ -459,59 +487,74 @@ void main() {
   });
 
   for (final size in const [Size(390, 844), Size(360, 640)]) {
-    testWidgets(
-      'paywall at 2x text keeps the CTA, price and legal links visible '
-      '(${size.width.toInt()}x${size.height.toInt()})',
-      (tester) async {
-        await tester.binding.setSurfaceSize(size);
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        try {
-          await _pumpPaywall(
-            tester,
-            overrides: [
-              purchaseRepositoryProvider.overrideWith(
-                (ref) => _PlanPurchaseRepository.both(),
-              ),
-            ],
-          );
-          expect(tester.takeException(), isNull);
+    testWidgets('paywall at 2x text keeps the CTA, price and legal links visible '
+        '(${size.width.toInt()}x${size.height.toInt()})', (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await _pumpPaywall(
+          tester,
+          overrides: [
+            purchaseRepositoryProvider.overrideWith(
+              (ref) => _PlanPurchaseRepository.both(),
+            ),
+          ],
+        );
+        expect(tester.takeException(), isNull);
 
-          final cta = find.text('Continue with \$6.99/year');
-          await _scrollUntilVisible(tester, cta);
-          expect(tester.takeException(), isNull);
-          final ctaRect = tester.getRect(cta);
-          expect(ctaRect.top, greaterThanOrEqualTo(0));
-          expect(ctaRect.bottom, lessThanOrEqualTo(size.height));
-          // The label is not clipped by a fixed-height button.
-          final button = find.ancestor(
-            of: cta,
-            matching: find.byType(FilledButton),
-          );
-          expect(
-            tester.getRect(button.first).bottom,
-            greaterThanOrEqualTo(ctaRect.bottom),
-          );
+        final cta = find.text('Continue with\n\$6.99 a year');
+        await _scrollUntilVisible(tester, cta);
+        expect(tester.takeException(), isNull);
+        final ctaRect = tester.getRect(cta);
+        expect(ctaRect.top, greaterThanOrEqualTo(0));
+        expect(ctaRect.bottom, lessThanOrEqualTo(size.height));
+        // The label is not clipped by a fixed-height button.
+        final button = find.ancestor(
+          of: cta,
+          matching: find.byType(FilledButton),
+        );
+        expect(
+          tester.getRect(button.first).bottom,
+          greaterThanOrEqualTo(ctaRect.bottom),
+        );
 
-          // Price, plan length and renewal terms sit with the button.
-          expect(find.text('\$6.99'), findsWidgets);
+        // Price, plan length and renewal terms sit with the button.
+        expect(find.text('\$6.99'), findsWidgets);
+        expect(
+          find.textContaining(
+            'Personal Premium renews automatically at \$6.99 per year until cancelled.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('renews automatically'), findsOneWidget);
+        final restore = find.text('Restore purchase');
+        await _scrollUntilVisible(tester, restore);
+        for (final (label, price) in [
+          ('Annual', '\$6.99'),
+          ('Monthly', '\$0.99'),
+        ]) {
           expect(
-            find.textContaining('Personal Premium Annual: \$6.99 per year.'),
-            findsOneWidget,
+            tester.getTopLeft(find.text(price)).dy,
+            greaterThanOrEqualTo(tester.getBottomLeft(find.text(label)).dy),
           );
-          expect(find.textContaining('Renews automatically'), findsOneWidget);
-          final restore = find.text('Restore purchase');
-          await _scrollUntilVisible(tester, restore);
-          expect(find.text('Terms'), findsOneWidget);
-          expect(find.text('Privacy'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        } finally {
-          debugDefaultTargetPlatformOverride = null;
         }
-      },
-    );
+        expect(
+          tester.getCenter(find.text('Terms')).dy,
+          tester.getCenter(find.text('Privacy')).dy,
+        );
+        await _openComparison(tester);
+        await _scrollUntilVisible(tester, find.text('Free'));
+        await tester.tap(find.text('Free'));
+        await tester.pumpAndSettle();
+        expect(find.text('48 hours'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
   }
 
   testWidgets('purchase cancellation quietly returns to the paywall', (
@@ -534,14 +577,14 @@ void main() {
       ],
     );
 
-    final startButton = find.text('Continue with \$6.99/year');
+    final startButton = find.text('Continue with \$6.99 a year');
     await _scrollUntilVisible(tester, startButton);
     await tester.tap(startButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(SnackBar), findsNothing);
-    expect(find.text('PERSONAL PREMIUM'), findsOneWidget);
+    expect(find.text('Personal Premium'), findsOneWidget);
   });
 
   testWidgets('purchase success while signed out explains local Premium', (
@@ -564,7 +607,7 @@ void main() {
       ],
     );
 
-    final startButton = find.text('Continue with \$6.99/year');
+    final startButton = find.text('Continue with \$6.99 a year');
     await _scrollUntilVisible(tester, startButton);
     await tester.tap(startButton);
     await tester.pump();
@@ -610,7 +653,7 @@ void main() {
       ],
     );
 
-    final startButton = find.text('Continue with \$6.99/year');
+    final startButton = find.text('Continue with \$6.99 a year');
     await _scrollUntilVisible(tester, startButton);
     await tester.tap(startButton);
     await tester.pump();
@@ -669,6 +712,13 @@ Future<void> _pumpPaywall(
     ),
   );
   if (settle) await tester.pumpAndSettle();
+}
+
+Future<void> _openComparison(WidgetTester tester) async {
+  final comparison = find.text('Compare Free and Premium');
+  await _scrollUntilVisible(tester, comparison);
+  await tester.tap(comparison);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {

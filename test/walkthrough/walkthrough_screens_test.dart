@@ -381,7 +381,7 @@ class _FakeAuth implements AuthRepository {
 // Seed data
 // ---------------------------------------------------------------------------
 
-enum _Seed { empty, populated, fiveRoutines }
+enum _Seed { empty, populated, fiveRoutines, noRuns }
 
 String _steps(List<RoutineStep> steps) =>
     jsonEncode(steps.map((s) => s.toJson()).toList());
@@ -530,6 +530,7 @@ Future<void> _seed(LocalDb db, _Seed seed) async {
   );
 
   // History runs.
+  if (seed == _Seed.noRuns) return;
   Future<void> run(
     Routine r,
     List<RoutineStep> steps,
@@ -1282,36 +1283,33 @@ void main() {
   _onboardingSet('');
   _onboardingSet('', device: _small);
   _onboardingSet('a11y2x_', textScale: 2.0);
-  _capture(
-    'first routine with AI',
-    seed: _Seed.empty,
-    routineAi: true,
-    (env) async {
-      await env.push('/first-routine');
-      await env.settle(20);
-      await env.shot('first_routine_1_choices');
-      await env.tapText('Build it with AI');
-      await env.settle(20);
-      await env.shot('first_routine_2_ai_sheet');
-      await env.tester.enterText(
-        find.byKey(const ValueKey('routine-ai-description')),
-        'Leaving for work: straighteners, the hob and the back door',
-      );
-      await env.settle(10);
-      await env.tapText('Next');
-      await env.settle(20);
-      await env.shot('first_routine_3_questions');
-      await env.tapText('Yes');
-      await env.tapText('Build it');
-      await env.settle(20);
-      await env.shot('first_routine_4_draft');
-      await env.tapText('Use this routine');
-      await env.settle(30);
-      await env.realWait(2);
-      await env.settle(20);
-      await env.shot('first_routine_5_home');
-    },
-  );
+  _capture('first routine with AI', seed: _Seed.empty, routineAi: true, (
+    env,
+  ) async {
+    await env.push('/first-routine');
+    await env.settle(20);
+    await env.shot('first_routine_1_choices');
+    await env.tapText('Build it with AI');
+    await env.settle(20);
+    await env.shot('first_routine_2_ai_sheet');
+    await env.tester.enterText(
+      find.byKey(const ValueKey('routine-ai-description')),
+      'Leaving for work: straighteners, the hob and the back door',
+    );
+    await env.settle(10);
+    await env.tapText('Next');
+    await env.settle(20);
+    await env.shot('first_routine_3_questions');
+    await env.tapText('Yes');
+    await env.tapText('Build it');
+    await env.settle(20);
+    await env.shot('first_routine_4_draft');
+    await env.tapText('Use this routine');
+    await env.settle(30);
+    await env.realWait(2);
+    await env.settle(20);
+    await env.shot('first_routine_5_home');
+  });
   _capture('home empty with AI', seed: _Seed.empty, routineAi: true, (
     env,
   ) async {
@@ -1444,10 +1442,27 @@ void main() {
       await env.shot('history_run_detail_scrolled');
     }
   });
-  _capture('history empty', seed: _Seed.empty, (env) async {
+  // With no routines at all, the shell deliberately stays on first-run Home.
+  _capture('history empty', seed: _Seed.noRuns, (env) async {
     env.container.read(navIndexProvider.notifier).state = 1;
     await env.settle();
+    expect(find.text('Nothing here yet'), findsOneWidget);
     await env.shot('history_empty');
+  });
+  _capture('history small large text', device: _small, textScale: 2, (
+    env,
+  ) async {
+    env.container.read(navIndexProvider.notifier).state = 1;
+    await env.settle();
+    await env.shot('history_large_text');
+    await env.tapFinder(find.byTooltip('Search'));
+    await env.tester.enterText(find.byType(TextField).last, 'absent routine');
+    await env.settle();
+    expect(find.text('No matching routines'), findsOneWidget);
+    await env.shot('history_no_match');
+    await env.tapFinder(find.byTooltip('Close search'));
+    await env.tapText('Photos');
+    await env.shot('history_photos');
   });
 
   // ---- Composer ----------------------------------------------------------

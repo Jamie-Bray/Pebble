@@ -190,7 +190,7 @@ class CloudSyncCoordinator {
       );
     } catch (error) {
       developer.log(
-        'Voice prompt restore pass failed: $error',
+        'Voice prompt restore pass failed: ${error.runtimeType}',
         name: 'CloudSyncCoordinator',
       );
     }
@@ -231,7 +231,7 @@ class CloudSyncCoordinator {
       await _syncInternal(userInitiated: false);
     } catch (error) {
       developer.log(
-        'Foreground backup check failed: $error',
+        'Foreground backup check failed: ${error.runtimeType}',
         name: 'CloudSyncCoordinator',
       );
     }
@@ -289,7 +289,7 @@ class CloudSyncCoordinator {
         _syncInternal(userInitiated: false).then<void>(
           (_) {},
           onError: (Object error) => developer.log(
-            'Follow-up backup pass failed: $error',
+            'Follow-up backup pass failed: ${error.runtimeType}',
             name: 'CloudSyncCoordinator',
           ),
         ),
@@ -518,14 +518,11 @@ class CloudSyncCoordinator {
               until: deferred.until,
             );
             failedIds.add(item.id);
-          } catch (error, stackTrace) {
+          } catch (error) {
             developer.log(
-              'Backup failed for ${item.entityType.name}:${item.entityId} '
-              '(attempt ${item.attemptCount + 1}, ${error.runtimeType}): '
-              '$error',
+              'Backup failed for ${item.entityType.name} '
+              '(attempt ${item.attemptCount + 1}, ${error.runtimeType})',
               name: 'CloudSyncCoordinator',
-              error: error,
-              stackTrace: stackTrace,
             );
             failedCount += 1;
             failedIds.add(item.id);
@@ -869,8 +866,7 @@ class CloudSyncCoordinator {
       rethrow;
     } catch (error) {
       developer.log(
-        'Routine ${routine.id} could not back up ahead of its reminder '
-        '(${error.runtimeType}): $error',
+        'Routine backup before reminder failed: ${error.runtimeType}',
         name: 'CloudSyncCoordinator',
       );
       // Count it against the routine's own row, so its backoff grows.
@@ -1502,7 +1498,7 @@ class CloudSyncCoordinator {
       await _syncInternal(userInitiated: false);
     } catch (error) {
       developer.log(
-        'Automatic backup retry failed: $error',
+        'Automatic backup retry failed: ${error.runtimeType}',
         name: 'CloudSyncCoordinator',
       );
     }
