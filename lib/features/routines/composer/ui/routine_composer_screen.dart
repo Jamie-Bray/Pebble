@@ -1619,12 +1619,15 @@ class _DraftSaveStatus extends StatelessWidget {
             Icon(LucideIcons.check, size: 14, color: color),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-              color: color,
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: color,
+              ),
             ),
           ),
         ],

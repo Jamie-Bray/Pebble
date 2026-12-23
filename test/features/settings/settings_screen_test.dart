@@ -110,6 +110,18 @@ void main() {
       final title = tester.getRect(find.text('Settings'));
       expect(back.top, greaterThanOrEqualTo(47));
       expect(title.top, greaterThanOrEqualTo(back.bottom));
+      final account = find.text('Your account');
+      final description = find.text('Plan, sign-in and restore purchase');
+      await tester.ensureVisible(account);
+      await tester.pumpAndSettle();
+      expect(account.hitTestable(), findsOneWidget);
+      expect(description.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(account).dy, greaterThanOrEqualTo(back.bottom));
+      expect(
+        tester.getTopLeft(description).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(account).dy),
+      );
+      expect(tester.takeException(), isNull);
     });
   }
 

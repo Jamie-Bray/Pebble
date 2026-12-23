@@ -56,7 +56,7 @@ class RoutineComposerStepRow extends StatelessWidget {
         curve: Curves.easeOutCubic,
         margin: const EdgeInsets.only(bottom: 7),
         child: isExpanded
-            ? _buildActiveCard(context)
+            ? _buildActiveRow(context)
             : _buildSettledRow(context),
       ),
     );
@@ -70,8 +70,9 @@ class RoutineComposerStepRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        border: Border(
+          bottom: BorderSide(color: cs.outline.withValues(alpha: 0.14)),
+        ),
       ),
       child: Row(
         children: [
@@ -91,7 +92,7 @@ class RoutineComposerStepRow extends StatelessWidget {
                 fontWeight: FontWeight.w500,
                 height: 1.35,
                 color: text.isEmpty
-                    ? cs.onSurface.withValues(alpha: 0.36)
+                    ? context.readableSecondaryText
                     : cs.onSurface,
               ),
             ),
@@ -103,14 +104,13 @@ class RoutineComposerStepRow extends StatelessWidget {
     );
   }
 
-  Widget _buildActiveCard(BuildContext context) {
+  Widget _buildActiveRow(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cs.primary.withValues(alpha: 0.22)),
+        color: cs.primary.withValues(alpha: 0.055),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         children: [
@@ -162,10 +162,9 @@ class RoutineComposerStepRow extends StatelessWidget {
                   tooltip: 'Delete step',
                   onPressed: onDelete,
                   style: IconButton.styleFrom(
-                    fixedSize: const Size(36, 36),
-                    minimumSize: const Size(36, 36),
+                    minimumSize: const Size(48, 48),
                     padding: EdgeInsets.zero,
-                    foregroundColor: cs.onSurface.withValues(alpha: 0.46),
+                    foregroundColor: context.readableSecondaryText,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -225,51 +224,45 @@ class RoutineComposerStepRow extends StatelessWidget {
               ),
             ),
           ),
-          Divider(height: 1, color: cs.outline.withValues(alpha: 0.22)),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                Expanded(
-                  child: _StepOptionPill(
-                    tooltip: step.requiresPhoto
-                        ? 'A photo will be required to complete this step.'
-                        : "This step won't ask for a photo.",
-                    icon: LucideIcons.camera,
-                    label: 'Photo',
-                    tone: _StepOptionTone.amber,
-                    active: step.requiresPhoto,
-                    onPressed: onToggleRequiresPhoto,
-                  ),
+                _StepOptionAction(
+                  tooltip: step.requiresPhoto
+                      ? 'A photo will be required to complete this step.'
+                      : "This step won't ask for a photo.",
+                  icon: step.requiresPhoto
+                      ? LucideIcons.check
+                      : LucideIcons.camera,
+                  label: 'Photo',
+                  tone: _StepOptionTone.amber,
+                  active: step.requiresPhoto,
+                  onPressed: onToggleRequiresPhoto,
                 ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: _StepOptionPill(
-                    tooltip: step.allowSkip ? 'Optional step' : 'Required step',
-                    icon: step.allowSkip
-                        ? LucideIcons.circle
-                        : LucideIcons.check,
-                    label: step.allowSkip ? 'Optional' : 'Required',
-                    tone: _StepOptionTone.sage,
-                    active: !step.allowSkip,
-                    onPressed: onToggleAllowSkip,
-                  ),
+                _StepOptionAction(
+                  tooltip: step.allowSkip ? 'Optional step' : 'Required step',
+                  icon: step.allowSkip ? LucideIcons.circle : LucideIcons.check,
+                  label: step.allowSkip ? 'Optional' : 'Required',
+                  tone: _StepOptionTone.sage,
+                  active: !step.allowSkip,
+                  onPressed: onToggleAllowSkip,
                 ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: _StepOptionPill(
-                    tooltip: step.guidanceAudio == null
-                        ? 'Add voice tip'
-                        : 'Voice tip recorded',
-                    icon: step.guidanceAudio == null
-                        ? LucideIcons.plus
-                        : LucideIcons.check,
-                    // The check icon and active tone show it is recorded.
-                    label: 'Voice tip',
-                    tone: _StepOptionTone.clay,
-                    active: step.guidanceAudio != null,
-                    onPressed: onVoiceTip,
-                  ),
+                _StepOptionAction(
+                  tooltip: step.guidanceAudio == null
+                      ? 'Add voice tip'
+                      : 'Voice tip recorded',
+                  icon: step.guidanceAudio == null
+                      ? LucideIcons.plus
+                      : LucideIcons.check,
+                  // The check icon and active tone show it is recorded.
+                  label: 'Voice tip',
+                  tone: _StepOptionTone.clay,
+                  active: step.guidanceAudio != null,
+                  onPressed: onVoiceTip,
                 ),
               ],
             ),
@@ -333,17 +326,17 @@ class _StepNumber extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: active
-            ? cs.primary.withValues(alpha: 0.12)
-            : cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(7),
+        color: active ? cs.primary.withValues(alpha: 0.12) : Colors.transparent,
+        shape: BoxShape.circle,
       ),
       child: Text(
         '${index + 1}',
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: active ? cs.primary : cs.onSurface.withValues(alpha: 0.34),
+          color: active
+              ? context.readableAccentText(cs.primary)
+              : context.readableSecondaryText,
         ),
       ),
     );
@@ -405,8 +398,8 @@ class _StepBadge extends StatelessWidget {
   }
 }
 
-class _StepOptionPill extends StatelessWidget {
-  const _StepOptionPill({
+class _StepOptionAction extends StatelessWidget {
+  const _StepOptionAction({
     required this.tooltip,
     required this.icon,
     required this.label,
@@ -427,33 +420,28 @@ class _StepOptionPill extends StatelessWidget {
     final colors = _StepToneColors.resolve(context, tone, active: active);
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Semantics(
         button: true,
-        label: tooltip,
-        child: SizedBox(
-          height: 36,
-          child: OutlinedButton.icon(
-            onPressed: onPressed,
-            icon: Icon(icon, size: 13),
-            label: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label, maxLines: 1),
+        selected: active,
+        label: label,
+        hint: tooltip,
+        onTap: onPressed,
+        excludeSemantics: true,
+        child: TextButton.icon(
+          onPressed: onPressed,
+          icon: Icon(icon, size: 15),
+          label: Text(label),
+          style: TextButton.styleFrom(
+            foregroundColor: colors.foreground,
+            backgroundColor: colors.background,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            minimumSize: const Size(48, 48),
+            textStyle: PebbleFonts.sans(
+              fontSize: 12.5,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.foreground,
-              backgroundColor: colors.background,
-              side: BorderSide(color: colors.border),
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              minimumSize: const Size(0, 36),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: PebbleFonts.sans(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+            shape: const StadiumBorder(),
           ),
         ),
       ),
@@ -464,15 +452,10 @@ class _StepOptionPill extends StatelessWidget {
 enum _StepOptionTone { neutral, amber, sage, clay }
 
 class _StepToneColors {
-  const _StepToneColors({
-    required this.foreground,
-    required this.background,
-    required this.border,
-  });
+  const _StepToneColors({required this.foreground, required this.background});
 
   final Color foreground;
   final Color background;
-  final Color border;
 
   static _StepToneColors resolve(
     BuildContext context,
@@ -484,7 +467,6 @@ class _StepToneColors {
       return _StepToneColors(
         foreground: context.readableSecondaryText,
         background: Colors.transparent,
-        border: cs.outline.withValues(alpha: 0.72),
       );
     }
 
@@ -496,11 +478,18 @@ class _StepToneColors {
       _StepOptionTone.neutral => cs.onSurface,
     };
 
+    final background = color.withValues(alpha: 0.11);
+    final wash = Color.alphaBlend(
+      cs.primary.withValues(alpha: 0.055),
+      cs.surface,
+    );
     return _StepToneColors(
-      foreground: color,
-      // Same outlined shape as the off state; only the colour changes.
-      background: Colors.transparent,
-      border: color.withValues(alpha: 0.75),
+      foreground: ensureContrast(
+        color,
+        backgrounds: [Color.alphaBlend(background, wash), cs.surface],
+        strongest: cs.onSurface,
+      ),
+      background: background,
     );
   }
 }
